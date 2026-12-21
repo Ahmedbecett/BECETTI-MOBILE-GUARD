@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
@@ -70,7 +71,7 @@ class GuardAccessibilityService : AccessibilityService() {
 
         // 2) Overlay floating over the official banking app.
         if (!officialBanking.contains(foreground)) return
-        val overlayPackage = firstOverlayPackage()
+        val overlayPackage = firstOverlayPackage(foreground)
         val decision = OverlayGuard.evaluate(
             foregroundPackage = foreground,
             overlayPackage = overlayPackage,
@@ -88,24 +89,45 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Package name of the first application-overlay window, or null.
-     * Only the window's package is read - never its content.
+     * Package name of a suspicious overlay window floating over [foreground],
+     * or null. Android reports app windows (including WSA overlays from
+     * WindowManager TYPE_APPLICATION_OVERLAY) as TYPE_APPLICATION in the
+     * accessibility window list, so we look for an application window from
+     * another package covering >80% of the foreground window. Only package
+     * names and window bounds are read - never content.
      */
-    private fun firstOverlayPackage(): String? {
-        val windows = try {
+    private fun firstOverlayPackage(foreground: String): String? {
+        val allWindows = try {
             windows
         } catch (e: Exception) {
             null
         } ?: return null
-        for (window in windows) {
-            if (window.type == AccessibilityWindowInfo.TYPE_APPLICATION_OVERLAY) {
-                val pkg = try {
-                    window.root?.packageName?.toString()
-                } catch (e: Exception) {
-                    null
-                }
-                if (!pkg.isNullOrBlank() && pkg != PACKAGE_NAME) return pkg
+
+        fun pkgOf(w: AccessibilityWindowInfo): String? = try {
+            w.root?.packageName?.toString()
+        } catch (e: Exception) {
+            null
+        }
+
+        val fgWindow = allWindows.firstOrNull { pkgOf(it) == foreground }
+            ?: allWindows.firstOrNull { it.isFocused }
+            ?: return null
+        val fgBounds = Rect().also { fgWindow.getBoundsInScreen(it) }
+        val fgArea = fgBounds.width().toLong() * fgBounds.height().toLong()
+        if (fgArea <= 0L) return null
+
+        for (window in allWindows) {
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val pkg = pkgOf(window) ?: continue
+            if (pkg == foreground || pkg == PACKAGE_NAME) continue
+            if (pkg == "android" || pkg == "com.android.systemui") continue
+            val bounds = Rect().also { window.getBoundsInScreen(it) }
+            val intersection = Rect().apply {
+                set(bounds)
+                intersect(fgBounds)
             }
+            val covered = intersection.width().toLong() * intersection.height().toLong()
+            if (covered * 100 > fgArea * 80) return pkg
         }
         return null
     }
