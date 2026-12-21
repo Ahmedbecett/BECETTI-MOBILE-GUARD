@@ -1,0 +1,191 @@
+package com.becetti.mobileguard.data.repository
+
+import com.becetti.mobileguard.core.engine.AppRiskEngine
+import com.becetti.mobileguard.core.engine.DefenseEngine
+import com.becetti.mobileguard.core.engine.SmsFraudEngine
+import com.becetti.mobileguard.core.engine.UrlAnalyzer
+import com.becetti.mobileguard.core.model.AnalysisResult
+import com.becetti.mobileguard.core.model.IncidentStatus
+import com.becetti.mobileguard.core.model.RiskLevel
+import com.becetti.mobileguard.data.device.DeviceScanner
+import com.becetti.mobileguard.data.local.GuardDatabase
+import com.becetti.mobileguard.data.local.IncidentEntity
+import com.becetti.mobileguard.data.local.ThreatDomainEntity
+import com.becetti.mobileguard.data.local.ThreatPackageEntity
+import com.becetti.mobileguard.data.remote.ThreatIntelClient
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+/**
+ * Coordinates engines, device scanning and local persistence.
+ *
+ * Privacy rules enforced here:
+ *  - Channel/content previews stored in incidents are truncated to 80
+ *    chars and stripped of long digit runs (card-number-shaped), because
+ *    pasted SMS bodies might contain personal data.
+ *  - Nothing is uploaded by this class except the optional, explicit
+ *    threat-intel *download*. User reports are a separate, opt-in action.
+ */
+class GuardRepository(
+    private val database: GuardDatabase,
+    private val scanner: DeviceScanner,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
+    val incidents: Flow<List<IncidentEntity>> = database.incidentDao().observeAll()
+    val verifiedDomains: Flow<List<String>> = database.threatIntelDao().observeVerifiedDomains()
+    val verifiedPackages: Flow<List<String>> = database.threatIntelDao().observeVerifiedPackages()
+
+    suspend fun analyzeMessage(text: String): AnalysisResult = withContext(ioDispatcher) {
+        val known = database.threatIntelDao().observeVerifiedDomains().first().toSet()
+        val result = SmsFraudEngine.analyze(text, knownMaliciousHosts = known)
+        if (result.level >= RiskLevel.MEDIUM) {
+            database.incidentDao().insert(
+                IncidentEntity(
+                    timestampMillis = System.currentTimeMillis(),
+                    category = result.category.name,
+                    title = "SMS / message fraud analysis",
+                    detail = previewOf(text),
+                    score = result.score,
+                    level = result.level.name,
+                    source = "sms_analyzer"
+                )
+            )
+        }
+        result
+    }
+
+    suspend fun analyzeUrl(url: String): AnalysisResult = withContext(ioDispatcher) {
+        val known = database.threatIntelDao().observeVerifiedDomains().first().toSet()
+        val result = UrlAnalyzer.analyze(url, known)
+        if (result.level >= RiskLevel.MEDIUM) {
+            database.incidentDao().insert(
+                IncidentEntity(
+                    timestampMillis = System.currentTimeMillis(),
+                    category = result.category.name,
+                    title = "URL analysis: ${UrlAnalyzer.parse(url)?.host ?: "invalid"}",
+                    detail = previewOf(url),
+                    score = result.score,
+                    level = result.level.name,
+                    source = "url_analyzer"
+                )
+            )
+        }
+        result
+    }
+
+    /** Adds a confirmed-bad domain to the *local* verified blocklist. */
+    suspend fun blockDomainLocally(domain: String) = withContext(ioDispatcher) {
+        database.threatIntelDao().upsertDomains(
+            listOf(
+                ThreatDomainEntity(
+                    domain = domain.lowercase().trim().trimEnd('.'),
+                    category = "user_confirmed_local",
+                    verified = true,
+                    source = "local_blocklist",
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+            )
+        )
+    }
+
+    suspend fun scanApps(): List<AppRiskEngine.Report> = withContext(ioDispatcher) {
+        val knownBad = database.threatIntelDao().observeVerifiedPackages().first().toSet()
+        val reports = scanner.scanInstalledApps()
+            .map { AppRiskEngine.analyze(it, knownBad) }
+            .sortedByDescending { it.score }
+
+        // Record every HIGH/CRITICAL app once per scan as an incident.
+        reports.filter { it.level >= RiskLevel.HIGH }.forEach { report ->
+            database.incidentDao().insert(
+                IncidentEntity(
+                    timestampMillis = System.currentTimeMillis(),
+                    category = if (report.impersonatesBankingBrand) "BANKING_PHISHING" else "MALICIOUS_APP",
+                    title = "Risky app: ${report.app.label}",
+                    detail = report.signals.joinToString("; ") { it.key }.take(160),
+                    score = report.score,
+                    level = report.level.name,
+                    source = "app_scanner",
+                    packageName = report.app.packageName
+                )
+            )
+        }
+        reports
+    }
+
+    /** Re-check after guided remediation. Only now may UI say "resolved". */
+    suspend fun verifyIncidentResolved(incident: IncidentEntity): Boolean =
+        withContext(ioDispatcher) {
+            val pkg = incident.packageName ?: return@withContext false
+            val stillInstalled = scanner.scanInstalledApps().any { it.packageName == pkg }
+            val verified = DefenseEngine.verifyAppRemoved(pkg, scanner.scanInstalledApps().map { it.packageName }.toSet())
+            if (verified && !stillInstalled) {
+                database.incidentDao().update(
+                    incident.copy(status = IncidentStatus.VERIFIED_RESOLVED.name)
+                )
+                true
+            } else {
+                false
+            }
+        }
+
+    suspend fun markGuided(incident: IncidentEntity) = withContext(ioDispatcher) {
+        database.incidentDao().update(incident.copy(status = IncidentStatus.ACTION_GUIDED.name))
+    }
+
+    suspend fun markFalsePositive(incident: IncidentEntity) = withContext(ioDispatcher) {
+        database.incidentDao().update(incident.copy(status = IncidentStatus.FALSE_POSITIVE.name))
+    }
+
+    /** Privacy control: wipe all locally stored incidents and intel overrides. */
+    suspend fun deleteAllLocalData() = withContext(ioDispatcher) {
+        database.incidentDao().deleteAll()
+        database.threatIntelDao().deleteAllDomains()
+        database.threatIntelDao().deleteAllPackages()
+    }
+
+    /** Optional feed sync. No-op (offline-first) until BASE_URL is configured. */
+    suspend fun syncThreatIntel(apiKey: String? = null): Boolean = withContext(ioDispatcher) {
+        val api = ThreatIntelClient.create() ?: return@withContext false
+        try {
+            val response = api.threatIntel(apiKey)
+            // Only verified entries are stored as verified - the server is
+            // authoritative, but a compromised feed must not be able to
+            // silently flag arbitrary domains: unverified stays unverified.
+            database.threatIntelDao().upsertDomains(
+                response.domains.map { remote ->
+                    ThreatDomainEntity(
+                        domain = remote.domain.lowercase().trim(),
+                        category = remote.category,
+                        verified = remote.verified,
+                        source = remote.source,
+                        updatedAtMillis = System.currentTimeMillis()
+                    )
+                }
+            )
+            database.threatIntelDao().upsertPackages(
+                response.packages.map { remote ->
+                    ThreatPackageEntity(
+                        packageName = remote.packageName,
+                        verified = remote.verified,
+                        source = remote.source,
+                        updatedAtMillis = System.currentTimeMillis()
+                    )
+                }
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun posture() = withContext(ioDispatcher) { scanner.devicePosture() }
+
+    private fun previewOf(text: String): String {
+        // Redact long digit runs (card/phone-shaped) before local storage.
+        val redacted = text.replace(Regex("\\d{6,}"), "[•••]")
+        return redacted.take(80)
+    }
+}
