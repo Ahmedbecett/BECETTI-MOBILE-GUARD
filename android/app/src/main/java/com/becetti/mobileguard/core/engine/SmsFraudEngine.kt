@@ -167,7 +167,9 @@ object SmsFraudEngine {
         // --- Links --------------------------------------------------------------
         if (urls.isNotEmpty()) signals += Signal("sms_contains_link", 5, urls.first())
         urlReports.forEach { report ->
-            report.signals.filter { it.key.startsWith("url_") && it.weight > 0 }
+            // Include negative URL evidence too (e.g. official-domain link
+            // lowers the score) - exculpatory evidence matters.
+            report.signals.filter { it.key.startsWith("url_") && it.weight != 0 }
                 .forEach { signals += it }
         }
 
