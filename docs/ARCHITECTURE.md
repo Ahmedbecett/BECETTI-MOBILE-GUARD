@@ -84,11 +84,11 @@ Risk bands: SAFE 0–19 · LOW 20–39 · MEDIUM 40–64 · HIGH 65–84 · CRIT
 | 3 App scanner & permission auditor | ✅ Implemented |
 | 4 SMS & phishing detection | ✅ Manual mode implemented (AR/FR/EN/Darija). Automatic SMS reading: **not** in v1 (Play restricted permission; needs separate compliant review) |
 | 5 BaridiMob/Edahabia protection (“Banking Shield”) | ✅ Implemented (official registry, warnings AR/FR, recovery guidance) |
-| 6 Active Defense & containment | ✅ Guided, user-confirmed, verification-gated |
+| 6 Active Defense & containment | ✅ Guided, user-confirmed, verification-gated + real-time overlay guard (opt-in AccessibilityService, package-names only) |
 | 7 Backend threat intelligence + admin | ✅ FastAPI service + minimal admin UI implemented & tested. External feeds (Safe Browsing/URLhaus/PhishTank) are **integration tasks** (API keys + licence terms), not yet wired |
 | 8 AI security intelligence | ⚠️ Rule engine ships now; ML/NLP service is roadmap (must complement rules, per spec) |
-| 9 Network protection (VPN/DNS) | ⚠️ Honest placeholder screen + local blocklist. System-wide filtering needs a real forwarding implementation + Play VPN declaration — deliberately **not** faked |
-| 10 Security testing & optimisation | ⚠️ Unit tests included (engine harness verified with a real Kotlin compile; backend pytest 7/7). Full device/battery/false-positive programmes remain |
+| 9 Network protection (VPN/DNS) | ⚠️ Honest placeholder screen + local blocklist + real-time overlay/accessibility guard. System-wide filtering needs a real forwarding implementation + Play VPN declaration — deliberately **not** faked |
+| 10 Security testing & optimisation | ✅ GitHub Actions: JUnit engine tests + Lint + Debug/Release APK builds green; backend pytest 9/9 + smoke test. Full device/battery/false-positive programmes remain |
 | 11 Play compliance & release | ⚠️ Checklist below; not submitted |
 
 ## Google Play compliance checklist (before release)
