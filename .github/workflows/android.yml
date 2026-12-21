@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
   issues: write
 
@@ -53,17 +53,29 @@ jobs:
         working-directory: android
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Publish failure output as commit comment (debug aid)
+      - name: Publish failure output to ci-debug branch (debug aid)
         if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: android
         run: |
           ./gradlew testDebugUnitTest --stacktrace > /tmp/ci-failure.txt 2>&1 || true
-          grep -E "^(e:|Caused by:|FAILURE|.*> Task.*FAILED|.*what went wrong)" -A 4 /tmp/ci-failure.txt | head -c 45000 > /tmp/ci-excerpt.txt || true
-          if [ ! -s /tmp/ci-excerpt.txt ]; then tail -c 45000 /tmp/ci-failure.txt > /tmp/ci-excerpt.txt; fi
-          BODY=$(printf 'Android CI failure excerpt:\n```\n%s\n```' "$(cat /tmp/ci-excerpt.txt)")
-          gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -f body="$BODY" || true
+          grep -E "^(e:|Caused by:|FAILURE|.*FAILED)" -A 4 /tmp/ci-failure.txt | head -c 60000 > ci-failure-excerpt.txt || true
+          if [ ! -s ci-failure-excerpt.txt ]; then tail -c 60000 /tmp/ci-failure.txt > ci-failure-excerpt.txt; fi
+          cd ..
+          cp android/ci-failure-excerpt.txt ci-failure-excerpt.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-failure-excerpt.txt
+          git commit -m "CI failure excerpt (run $GITHUB_RUN_ID)" || true
+          git push origin HEAD:refs/heads/ci-debug --force || true
+          echo "Excerpt pushed to ci-debug branch"
+
+      - name: Upload failure excerpt artifact
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-failure-excerpt
+          path: android/ci-failure-excerpt.txt
+          if-no-files-found: ignore
 
       - name: Lint (report only)
         working-directory: android
