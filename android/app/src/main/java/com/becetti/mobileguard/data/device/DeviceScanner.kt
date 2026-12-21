@@ -1,5 +1,6 @@
 package com.becetti.mobileguard.data.device
 
+import android.app.AppOpsManager
 import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.Context
@@ -78,7 +79,8 @@ class DeviceScanner(private val context: Context) {
                 hasAccessibilityService = accessibilityPkgs.contains(info.packageName),
                 isDeviceAdmin = adminPkgs.contains(info.packageName),
                 isNotificationListener = notificationPkgs.contains(info.packageName),
-                targetSdk = appInfo.targetSdkVersion
+                targetSdk = appInfo.targetSdkVersion,
+                canDrawOverlays = canDrawOverlays(info.packageName, appInfo.uid)
             )
         }
     }
@@ -109,6 +111,67 @@ class DeviceScanner(private val context: Context) {
         return digest.joinToString("") { "%02X".format(it) }
     }
 
+
+    /** True when the app currently holds the draw-over-other-apps grant. */
+    fun canDrawOverlays(packageName: String, uid: Int): Boolean {
+        val ops = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+            ?: return false
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ops.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, uid, packageName
+                ) == AppOpsManager.MODE_ALLOWED
+            } else {
+                @Suppress("DEPRECATION")
+                ops.checkOpNoThrow(
+                    AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, uid, packageName
+                ) == AppOpsManager.MODE_ALLOWED
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Heuristic root indicators (su binaries + test-keys build). Presence of
+     * several indicators means banking apps may refuse to run and the device
+     * must be treated as untrusted - this is detection, never exploitation.
+     */
+    fun possiblyRooted(): Boolean {
+        val suPaths = listOf(
+            "/system/app/Superuser.apk", "/sbin/su", "/system/bin/su",
+            "/system/xbin/su", "/data/local/xbin/su", "/data/local/bin/su",
+            "/system/sd/xbin/su", "/system/bin/failsafe/su", "/data/local/su",
+            "/su/bin/su"
+        )
+        val suFound = suPaths.any { java.io.File(it).exists() }
+        val testKeys = Build.TAGS?.contains("test-keys") == true
+        return suFound || testKeys
+    }
+
+    private fun overlayCapablePackages(): List<String> = try {
+        @Suppress("DEPRECATION")
+        packageManager.getInstalledApplications(0)
+            .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+            .filter { canDrawOverlays(it.packageName, it.uid) }
+            .map { it.packageName }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** Persists HIGH/CRITICAL packages for the real-time overlay guard. */
+    fun saveFlaggedPackages(packages: Set<String>) {
+        context.getSharedPreferences(
+            com.becetti.mobileguard.service.GuardAccessibilityService.PREFS_NAME,
+            Context.MODE_PRIVATE
+        ).edit()
+            .putStringSet(
+                com.becetti.mobileguard.service.GuardAccessibilityService.KEY_FLAGGED_PACKAGES,
+                packages
+            )
+            .apply()
+    }
+
     /** Lightweight device security posture for the dashboard/emergency flow. */
     fun devicePosture(): DevicePosture {
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
@@ -126,7 +189,9 @@ class DeviceScanner(private val context: Context) {
             adbEnabled = adbEnabled,
             accessibilityPackages = accessibilityEnabledPackages().toList(),
             deviceAdminPackages = deviceAdminPackages().toList(),
-            notificationListenerPackages = notificationListenerPackages().toList()
+            notificationListenerPackages = notificationListenerPackages().toList(),
+            possiblyRooted = possiblyRooted(),
+            overlayCapablePackages = overlayCapablePackages()
         )
     }
 
@@ -143,5 +208,9 @@ data class DevicePosture(
     val adbEnabled: Boolean,
     val accessibilityPackages: List<String>,
     val deviceAdminPackages: List<String>,
-    val notificationListenerPackages: List<String>
+    val notificationListenerPackages: List<String>,
+    /** Heuristic only (su binaries / test-keys build). */
+    val possiblyRooted: Boolean = false,
+    /** Non-system apps currently holding draw-over-apps permission. */
+    val overlayCapablePackages: List<String> = emptyList()
 )

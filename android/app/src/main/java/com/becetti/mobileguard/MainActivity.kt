@@ -1,6 +1,7 @@
 package com.becetti.mobileguard
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -62,6 +63,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Never allow screenshots / screen recording of the guard itself:
+        // incident previews and flagged-app lists stay on this device.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val repository = (application as BecettiGuardApp).repository
         setContent {
             val viewModel: GuardViewModel = viewModel(

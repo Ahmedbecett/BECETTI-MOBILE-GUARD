@@ -141,6 +141,8 @@ fun SettingsScreen(strings: UiStrings, viewModel: GuardViewModel) {
         GuardCard {
             SectionTitle(strings.privacyTitle)
             Text(strings.privacyBody, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(strings.privacyPolicyMsg, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
 
         GuardCard {

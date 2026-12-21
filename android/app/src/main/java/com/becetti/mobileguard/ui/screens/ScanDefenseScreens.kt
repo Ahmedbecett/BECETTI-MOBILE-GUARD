@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.becetti.mobileguard.core.model.IncidentStatus
@@ -163,6 +168,14 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
                 Text("${strings.accessibilityCount}: ${posture.accessibilityPackages.size}", style = MaterialTheme.typography.bodyMedium)
                 Text("${strings.deviceAdminCount}: ${posture.deviceAdminPackages.size}", style = MaterialTheme.typography.bodyMedium)
                 Text("${strings.notificationListenerCount}: ${posture.notificationListenerPackages.size}", style = MaterialTheme.typography.bodyMedium)
+                Text("${strings.overlayAppsMsg}: ${posture.overlayCapablePackages.size}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (posture.possiblyRooted) strings.rootedSuspectedMsg else strings.rootedClearMsg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (posture.possiblyRooted) com.becetti.mobileguard.ui.components.riskColor(RiskLevel.HIGH)
+                    else com.becetti.mobileguard.ui.components.riskColor(RiskLevel.SAFE)
+                )
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -173,6 +186,38 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
                     Text(strings.deviceAdminCount)
                 }
             }
+        }
+
+        val guardEnabled = posture?.accessibilityPackages?.contains("com.becetti.mobileguard") == true
+        val notifLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { _ -> GuardIntents.openAccessibilitySettings(context) }
+        GuardCard {
+            SectionTitle(strings.realtimeGuardTitle)
+            Text(strings.realtimeGuardBody, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (guardEnabled) strings.guardEnabledMsg else strings.guardDisabledMsg,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (guardEnabled) com.becetti.mobileguard.ui.components.riskColor(RiskLevel.SAFE)
+                else com.becetti.mobileguard.ui.components.riskColor(RiskLevel.MEDIUM)
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context, android.Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        GuardIntents.openAccessibilitySettings(context)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.enableRealtimeGuard) }
         }
 
         if (openIncidents.isEmpty()) {

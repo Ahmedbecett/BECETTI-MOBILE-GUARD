@@ -97,6 +97,11 @@ class GuardRepository(
             .map { AppRiskEngine.analyze(it, knownBad) }
             .sortedByDescending { it.score }
 
+        // Feed the real-time overlay guard with the current flagged set.
+        scanner.saveFlaggedPackages(
+            reports.filter { it.level >= RiskLevel.HIGH }.map { it.app.packageName }.toSet()
+        )
+
         // Record every HIGH/CRITICAL app once per scan as an incident.
         reports.filter { it.level >= RiskLevel.HIGH }.forEach { report ->
             database.incidentDao().insert(

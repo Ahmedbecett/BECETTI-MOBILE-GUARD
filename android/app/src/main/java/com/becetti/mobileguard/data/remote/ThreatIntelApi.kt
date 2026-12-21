@@ -21,6 +21,13 @@ import java.util.concurrent.TimeUnit
 object ThreatIntelConfig {
     const val BASE_URL: String = "" // e.g. "https://api.becettiguard.dz/"
     const val ENABLED: Boolean = BASE_URL.isNotBlank()
+
+    /**
+     * Certificate pins ("sha256/<base64>") per feed host. Intentionally
+     * EMPTY until the production feed domain is deployed and its pins are
+     * verified - a wrong pin would brick the feed. Fill before enabling.
+     */
+    val CERT_PINS: Map<String, List<String>> = emptyMap()
 }
 
 data class ThreatIntelResponse(
@@ -51,7 +58,12 @@ interface ThreatIntelApi {
 object ThreatIntelClient {
     fun create(): ThreatIntelApi? {
         if (!ThreatIntelConfig.ENABLED) return null
+        val pinnerBuilder = okhttp3.CertificatePinner.Builder()
+        ThreatIntelConfig.CERT_PINS.forEach { (host, pins) ->
+            pins.forEach { pin -> pinnerBuilder.add(host, pin) }
+        }
         val http = OkHttpClient.Builder()
+            .certificatePinner(pinnerBuilder.build())
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()

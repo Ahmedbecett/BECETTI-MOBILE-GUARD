@@ -39,6 +39,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Real-time anti-hijack guard (opt-in, user-enabled, off by default).
+          Reads ONLY foreground/overlay package names. See service docs and
+          the privacy policy. Play Console: declare this core functionality.
+        -->
+        <service
+            android:name=".service.GuardAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/guard_accessibility_service" />
+        </service>
     </application>
 
 </manifest>

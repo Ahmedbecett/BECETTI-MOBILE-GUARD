@@ -66,7 +66,12 @@ data class UiStrings(
     val deleteDataButton: String, val deleteDataConfirmTitle: String, val deleteDataConfirmBody: String,
     val cancel: String, val confirm: String,
     val feedSync: String, val feedSyncOk: String, val feedSyncOff: String,
-    val splashSubtitle: String, val loadingText: String, val back: String
+    val splashSubtitle: String, val loadingText: String, val back: String,
+    val realtimeGuardTitle: String, val realtimeGuardBody: String,
+    val enableRealtimeGuard: String, val guardEnabledMsg: String, val guardDisabledMsg: String,
+    val rootedSuspectedMsg: String, val rootedClearMsg: String,
+    val overlayAppsMsg: String, val protectionIndexLabel: String,
+    val privacyPolicyMsg: String
 )
 
 private val EN = UiStrings(
@@ -157,7 +162,18 @@ private val EN = UiStrings(
     feedSyncOk = "Feed synced. Only verified entries were applied.",
     feedSyncOff = "Offline mode: no feed configured on this build. Built-in official registry still protects you.",
     splashSubtitle = "Algerian cybersecurity shield", loadingText = "Initializing protection engines…",
-    back = "Back"
+    back = "Back",
+    realtimeGuardTitle = "Real-time anti-hijack guard (overlay protection)",
+    realtimeGuardBody = "Optional accessibility guard, OFF by default. When enabled it alerts instantly if a flagged app is opened or if another app draws over the official BaridiMob app (overlay attack used to steal banking logins). It reads ONLY app package names — never screen content, messages, notifications or keystrokes — and it is enabled by you in Android Accessibility settings.",
+    enableRealtimeGuard = "Enable in Android Accessibility settings",
+    guardEnabledMsg = "Overlay guard: ENABLED",
+    guardDisabledMsg = "Overlay guard: OFF — enable it for real-time anti-hijack alerts",
+    rootedSuspectedMsg = "Root indicators detected (su / test-keys): treat this device as UNTRUSTED for banking.",
+    rootedClearMsg = "No root indicators detected.",
+    overlayAppsMsg = "Apps holding draw-over-other-apps permission",
+    protectionIndexLabel = "Protection index (local incidents)",
+    privacyPolicyMsg = "Privacy policy (EN/FR/AR): see docs/privacy-policy.html in the GitHub repository. No banking password, PIN, CVV or OTP is ever collected."
+
 )
 
 private val FR = UiStrings(
@@ -248,7 +264,18 @@ private val FR = UiStrings(
     feedSyncOk = "Flux synchronisé. Seules les entrées vérifiées ont été appliquées.",
     feedSyncOff = "Mode hors-ligne : aucun flux configuré sur ce build. Le registre officiel intégré vous protège toujours.",
     splashSubtitle = "Bouclier algérien de cybersécurité", loadingText = "Initialisation des moteurs de protection…",
-    back = "Retour"
+    back = "Retour",
+    realtimeGuardTitle = "Garde anti-détournement temps réel (anti-superposition)",
+    realtimeGuardBody = "Garde d'accessibilité optionnelle, DÉSACTIVÉE par défaut. Activée, elle alerte instantanément si une application signalée est ouverte ou si une autre application se superpose à BaridiMob officiel (attaque d'injection volant les identifiants bancaires). Elle lit UNIQUEMENT les noms de packages — jamais le contenu de l'écran, les messages ou les frappes — et vous l'activez dans les réglages d'accessibilité Android.",
+    enableRealtimeGuard = "Activer dans les réglages d'accessibilité Android",
+    guardEnabledMsg = "Garde anti-superposition : ACTIVÉE",
+    guardDisabledMsg = "Garde anti-superposition : DÉSACTIVÉE — activez-la pour les alertes temps réel",
+    rootedSuspectedMsg = "Indicateurs de root détectés (su / test-keys) : considérez cet appareil comme NON FIABLE pour la banque.",
+    rootedClearMsg = "Aucun indicateur de root détecté.",
+    overlayAppsMsg = "Applications pouvant se superposer aux autres",
+    protectionIndexLabel = "Indice de protection (incidents locaux)",
+    privacyPolicyMsg = "Politique de confidentialité (EN/FR/AR) : voir docs/privacy-policy.html dans le dépôt GitHub. Aucun mot de passe bancaire, PIN, CVV ou OTP n'est jamais collecté"
+
 )
 
 private val AR = UiStrings(
@@ -339,7 +366,18 @@ private val AR = UiStrings(
     feedSyncOk = "تمت المزامنة. طُبّقت فقط الإدخالات الموثقة.",
     feedSyncOff = "وضع دون اتصال: لا خلاصة مهيأة في هذه النسخة. سجل الأسماء الرسمية المدمج يحميك دائماً.",
     splashSubtitle = "درع الجزائر للأمن السيبراني", loadingText = "جارٍ تهيئة محركات الحماية…",
-    back = "عودة"
+    back = "عودة",
+    realtimeGuardTitle = "حارس مكافحة الاختطاف اللحظي (حماية ضد الحقن)",
+    realtimeGuardBody = "حارس إمكانية وصول اختياري، متوقف افتراضياً. عند تفعيله ينبّهك فوراً إذا فُتح تطبيق مُبلَّغ عنه أو إذا رسم تطبيق آخر فوق بريدي موب الرسمي (هجوم حقن شاشة لسرقة الدخول البنكي). يقرأ أسماء حزم التطبيقات فقط — لا يقرأ محتوى الشاشة أو الرسائل أو الإشعارات أو ضغطات المفاتيح أبداً — وأنت تفعّله بنفسك من إعدادات إمكانية الوصول في أندرويد.",
+    enableRealtimeGuard = "التفعيل من إعدادات إمكانية الوصول",
+    guardEnabledMsg = "حارس الحقن: مفعّل",
+    guardDisabledMsg = "حارس الحقن: متوقف — فعّله لتنبيهات مكافحة الاختطاف اللحظية",
+    rootedSuspectedMsg = "رُصدت مؤشرات روت (su / test-keys): عامل هذا الجهاز كغير موثوق للعمليات البنكية.",
+    rootedClearMsg = "لم تُرصد مؤشرات روت.",
+    overlayAppsMsg = "تطبيقات تملك إذن الرسم فوق التطبيقات الأخرى",
+    protectionIndexLabel = "مؤشر الحماية (من الحوادث المحلية)",
+    privacyPolicyMsg = "سياسة الخصوصية (عربي/فرنسي/إنجليزي): راجع docs/privacy-policy.html في مستودع GitHub. لا يُجمع أبداً أي كلمة سر بنكية أو PIN أو CVV أو OTP."
+
 )
 
 fun stringsFor(language: UiLanguage): UiStrings = when (language) {
@@ -398,5 +436,10 @@ private val SIGNAL_LABELS: Map<String, Triple<String, String, String>> = mapOf(
     "app_notification_listener" to Triple("Can read all notifications (incl. OTP codes)", "Peut lire toutes les notifications (dont les OTP)", "يستطيع قراءة كل الإشعارات (بما فيها رموز OTP)"),
     "app_spyware_combo" to Triple("Spyware capability stack: SMS + boot + network + hooking", "Combinaison spyware : SMS + démarrage + réseau + interception", "تركيبة تجسس: رسائل + تشغيل تلقائي + شبكة + اعتراض"),
     "app_sideloaded_banking_lookalike" to Triple("Banking look-alike installed outside Google Play", "Imitation bancaire installée hors Google Play", "تقليد بنكي مثبت خارج Google Play"),
-    "app_sideloaded_many_permissions" to Triple("Sideloaded app holding many sensitive permissions", "App hors-store avec beaucoup d'autorisations sensibles", "تطبيق خارج المتجر بأذونات حساسة كثيرة")
+    "app_sideloaded_many_permissions" to Triple("Sideloaded app holding many sensitive permissions", "App hors-store avec beaucoup d'autorisations sensibles", "تطبيق خارج المتجر بأذونات حساسة كثيرة"),
+    "app_draws_overlays" to Triple("Can draw over other apps (overlay injection capability)", "Peut se superposer aux autres apps (injection d'écran)", "يستطيع الرسم فوق التطبيقات الأخرى (قدرة حقن الشاشة)"),
+    "app_overlay_accessibility_combo" to Triple("Overlay + Accessibility: banking-overlay hijack capability", "Superposition + Accessibilité : capacité de détournement bancaire", "رسم فوق التطبيقات + إمكانية وصول: قدرة اختطاف بنكية"),
+    "overlay_on_banking" to Triple("Another app is drawing over your banking app RIGHT NOW", "Une autre application se superpose à votre application bancaire MAINTENANT", "تطبيق آخر يرسم فوق تطبيقك البنكي الآن"),
+    "flagged_app_foreground" to Triple("A flagged dangerous app was just opened", "Une application dangereuse signalée vient d'être ouverte", "تم فتح تطبيق خطير مُبلَّغ عنه الآن")
+
 )

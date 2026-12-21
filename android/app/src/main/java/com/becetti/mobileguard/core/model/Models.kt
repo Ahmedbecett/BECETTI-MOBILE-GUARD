@@ -69,7 +69,9 @@ data class InstalledAppData(
     val hasAccessibilityService: Boolean = false,
     val isDeviceAdmin: Boolean = false,
     val isNotificationListener: Boolean = false,
-    val targetSdk: Int = 0
+    val targetSdk: Int = 0,
+    /** App holds the "draw over other apps" (overlay) permission. */
+    val canDrawOverlays: Boolean = false
 )
 
 /** A security incident stored locally (Room) and shown in Reports/Defense. */

@@ -19,11 +19,12 @@ import unicodedata
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, create_engine
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
+from collections import defaultdict, deque
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./becetti_guard.db")
 ADMIN_KEYS = {k.strip() for k in os.environ.get("ADMIN_API_KEYS", "").split(",") if k.strip()}
@@ -71,6 +72,33 @@ class UserReport(Base):
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="BECETTI MOBILE GUARD — Threat Intelligence", version="1.0.0")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-XSS-Protection"] = "0"
+    if request.url.path.startswith("/v1/admin"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# Simple in-memory rate limit for public report submissions (10/min/IP).
+_report_hits: dict[str, deque] = defaultdict(deque)
+
+
+def _rate_limited(key: str, limit: int = 10, window_seconds: int = 60) -> bool:
+    now = datetime.now(timezone.utc).timestamp()
+    hits = _report_hits[key]
+    while hits and hits[0] < now - window_seconds:
+        hits.popleft()
+    if len(hits) >= limit:
+        return True
+    hits.append(now)
+    return False
 
 
 def get_db():
@@ -153,8 +181,11 @@ def threat_intel(
 
 
 @app.post("/v1/reports", status_code=status.HTTP_201_CREATED)
-def submit_report(payload: ReportIn, db: Session = Depends(get_db)):
+def submit_report(payload: ReportIn, request: Request, db: Session = Depends(get_db)):
     """User report -> always PENDING. Never auto-promoted to an indicator."""
+    client_ip = request.client.host if request.client else "unknown"
+    if _rate_limited(client_ip):
+        raise HTTPException(status_code=429, detail="too many reports, slow down")
     report = UserReport(
         report_type=payload.type,
         preview=scrub_preview(payload.content_preview),

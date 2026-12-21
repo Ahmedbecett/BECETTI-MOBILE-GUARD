@@ -1,0 +1,84 @@
+# BECETTI MOBILE GUARD — Privacy Policy / سياسة الخصوصية / Politique de confidentialité
+
+Last updated: 2026-12-21 · Developer: Ahmed Becetti
+
+BECETTI MOBILE GUARD is an Android security app. This policy describes exactly
+what the app does and does not do. The same commitments are enforced in code
+(manifest permissions, on-device engines, local-only storage).
+
+## What the app NEVER does
+
+- ❌ Never requests, collects, stores or transmits your **banking password,
+  Edahabia PIN, card CVV, or OTP codes**.
+- ❌ Never reads your SMS inbox secretly. Message analysis works only on text
+  **you paste or share** into the analyzer (the app holds no SMS permission).
+- ❌ Never reads screen content, keystrokes, notifications content, contacts,
+  call logs, photos or files.
+- ❌ Never sells data, shows ads, or includes third-party trackers.
+
+## What stays on your device
+
+- Installed-app inventory (package name, label, requested permissions,
+  signing-certificate hash, installer) — used locally for risk auditing.
+- Security incidents you generate (truncated, digit-scrubbed previews —
+  long number runs are redacted before storage), your local domain blocklist,
+  and the registry of flagged packages used by the optional overlay guard.
+- All detection engines run **100% on-device** and work offline.
+
+## Optional features you control
+
+- **Overlay Guard (Accessibility service, OFF by default):** only if you
+  enable it in Android Accessibility settings. It reads **only app package
+  names** of the foreground/overlay windows to detect overlay attacks over
+  the official BaridiMob app. It never reads text or content, and you can
+  disable it at any time in system settings.
+- **Threat-intelligence feed:** the app may download a list of *verified*
+  malicious domains/packages over HTTPS from the BECETTI backend. The feed
+  download does not upload your messages, apps or identifiers.
+- **User reports (optional):** if you choose to report a scam to the backend,
+  only a truncated, digit-scrubbed preview is sent, and it stays *pending*
+  until a human admin verifies it.
+
+## Permissions used (and why)
+
+| Permission | Why |
+|---|---|
+| `QUERY_ALL_PACKAGES` | Audit installed apps for banking impersonation and dangerous permission combinations |
+| `INTERNET` | Optional verified threat-intelligence feed (HTTPS only) |
+| `POST_NOTIFICATIONS` | Attack alerts from the optional overlay guard / defense actions |
+| Accessibility service (optional) | Package-owner detection for overlay attacks only (see above) |
+
+No `READ_SMS`, no location, no contacts, no camera/microphone permission.
+
+## Your controls
+
+- Delete **all** local data anytime: Settings → "Delete all local data".
+- Nothing is backed up to the cloud by the app (`allowBackup=false`).
+- Uninstalling the app removes all local data.
+
+## Backend (threat intelligence)
+
+The optional backend stores verified threat domains/packages, pending user
+reports (scrubbed), and enforces admin-only changes with API keys and
+rate limiting. It does not receive banking credentials (the app has no way
+to send them) and is reachable over HTTPS only (cleartext is disabled in the
+app's network security config).
+
+## Contact
+
+GitHub: https://github.com/Ahmedbecett/BECETTI-MOBILE-GUARD
+Official Algérie Poste support: **1530** · baridimob.rec@poste.dz
+
+---
+
+### العربية (ملخص ملزم)
+التطبيق لا يطلب ولا يجمع ولا يخزّن أبداً كلمة سر البنك أو PIN البطاقة الذهبية
+أو CVV أو رموز OTP. تحليل الرسائل يدوي بلصق النص فقط ولا يُقرأ صندوق SMS.
+كل التحليلات تتم على جهازك دون اتصال. حارس الحقن اختياري ومتوقف افتراضياً
+ويقرأ أسماء حزم التطبيقات فقط. يمكنك حذف كل بياناتك المحلية في أي وقت من الإعدادات.
+
+### Français (résumé)
+L'application ne demande, ne collecte et ne stocke jamais mot de passe
+bancaire, PIN, CVV ou codes OTP. L'analyse SMS est manuelle (texte collé),
+100 % locale. La garde anti-superposition est optionnelle et ne lit que les
+noms de packages. Suppression totale des données locales possible à tout moment.

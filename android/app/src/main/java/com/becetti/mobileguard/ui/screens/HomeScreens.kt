@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -75,20 +81,40 @@ fun DashboardScreen(
             }
         }
 
-        GuardCard {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
-            Spacer(Modifier.height(6.dp))
-            Text(body, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("${strings.openIncidents}: $openCount", fontWeight = FontWeight.Bold)
-                if (worst != RiskLevel.SAFE) {
-                    Text(worst.name, color = color, fontWeight = FontWeight.Bold)
+        val protectionIndex = 100 - (incidents
+            .filter { it.status == "DETECTED" || it.status == "ACTION_GUIDED" }
+            .maxOfOrNull { it.score } ?: 0)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(color.copy(alpha = 0.85f), BecettiNavyLightForHero())
+                    )
+                )
+                .padding(20.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
+                    Spacer(Modifier.height(8.dp))
+                    Text(body, style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White)
+                    Spacer(Modifier.height(12.dp))
+                    Text("${strings.openIncidents}: $openCount", fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { onNavigate("defense") }) { Text(strings.actDefenseCenter) }
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = { onNavigate("defense") }, modifier = Modifier.fillMaxWidth()) {
-                Text(strings.actDefenseCenter)
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(108.dp)) {
+                    Canvas(modifier = Modifier.size(108.dp)) {
+                        drawArc(color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f), startAngle = 0f, sweepAngle = 360f, useCenter = false, style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
+                        drawArc(color = androidx.compose.ui.graphics.Color.White, startAngle = -90f, sweepAngle = 360f * (protectionIndex / 100f), useCenter = false, style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$protectionIndex", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
+                        Text(strings.protectionIndexLabel, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White)
+                    }
+                }
             }
         }
 
@@ -220,3 +246,7 @@ fun NetworkProtectionScreen(strings: UiStrings, viewModel: GuardViewModel) {
         Spacer(Modifier.height(24.dp))
     }
 }
+
+
+@Composable
+private fun BecettiNavyLightForHero() = androidx.compose.ui.graphics.Color(0xFF0A2A52)

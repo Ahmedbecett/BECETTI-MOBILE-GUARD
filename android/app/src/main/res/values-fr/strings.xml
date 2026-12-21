@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BECETTI MOBILE GUARD</string>
+    <string name="accessibility_service_name">Garde anti-superposition BECETTI</string>
+    <string name="accessibility_service_description">Vous alerte si une application signalée est ouverte ou si une autre application se superpose à BaridiMob officiel (attaque d'injection). Lit uniquement les noms de packages — jamais le contenu de l'écran, les messages ou les frappes.</string>
+    <string name="guard_alert_channel_name">Alertes d'attaque</string>
+    <string name="guard_alert_channel_desc">Alertes prioritaires en cas d'attaque d'injection ou d'application dangereuse</string>
+    <string name="notif_overlay_title">⚠ Attaque d'injection détectée</string>
+    <string name="notif_overlay_body">%1$s se superpose à votre application bancaire. N'entrez AUCUN code ni PIN. Fermez l'application bancaire et ouvrez le Centre de défense BECETTI.</string>
+    <string name="notif_flagged_title">⚠ Application signalée ouverte</string>
+    <string name="notif_flagged_body">%1$s a été classée dangereuse par BECETTI. Vérifiez-la dans le Centre de défense.</string>
+</resources>
