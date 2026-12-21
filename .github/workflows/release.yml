@@ -1,0 +1,85 @@
+name: Release — APK to GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build APK and publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Install SDK packages (platform 35)
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build APKs
+        working-directory: android
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
+
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release with APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk \
+             "dist/becetti-mobile-guard-${TAG}-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk \
+             "dist/becetti-mobile-guard-${TAG}-release-unsigned.apk"
+          NOTES="## BECETTI MOBILE GUARD ${TAG}
+
+          Built by GitHub Actions (unit tests + APK build verified in CI).
+
+          - **becetti-mobile-guard-${TAG}-debug.apk** — installable test build (debug-signed). Install on any Android 8+ device to try every feature.
+          - **becetti-mobile-guard-${TAG}-release-unsigned.apk** — release build (R8 optimized), unsigned: production/Play distribution requires the developer's signing keystore.
+
+          Features: Banking Shield (BaridiMob/Edahabia anti-phishing), SMS/URL fraud analysis (Arabic/Darija/French/English, on-device), app & permission auditor, real-time overlay guard, Active Defense with verified remediation, Emergency mode. No banking credentials are ever collected.
+
+          Privacy policy: docs/privacy-policy.html in this repository."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
+          else
+            gh release create "$TAG" dist/*.apk --title "BECETTI MOBILE GUARD $TAG" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          echo "Release $TAG published"

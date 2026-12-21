@@ -1,5 +1,10 @@
 # 🛡️ BECETTI MOBILE GUARD
 
+[![Android Build & Test](https://github.com/Ahmedbecett/BECETTI-MOBILE-GUARD/actions/workflows/android.yml/badge.svg?branch=arena%2Fd2124d9f-becetti-mobile-guard)](https://github.com/Ahmedbecett/BECETTI-MOBILE-GUARD/actions/workflows/android.yml)
+[![Backend Tests](https://github.com/Ahmedbecett/BECETTI-MOBILE-GUARD/actions/workflows/backend.yml/badge.svg?branch=arena%2Fd2124d9f-becetti-mobile-guard)](https://github.com/Ahmedbecett/BECETTI-MOBILE-GUARD/actions/workflows/backend.yml)
+[![Latest Release](https://img.shields.io/github/v/release/Ahmedbecett/BECETTI-MOBILE-GUARD)](https://github.com/Ahmedbecett/BECETTI-MOBILE-GUARD/releases)
+
+
 **Detect • Prevent • Contain • Protect** — اكشف • امنع • احتوِ • احمِ
 
 منصة أمن سيبراني أندرويد متقدمة لحماية المستخدمين في الجزائر (قابلة للتوسع دولياً)
