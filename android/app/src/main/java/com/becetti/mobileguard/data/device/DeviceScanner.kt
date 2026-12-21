@@ -150,7 +150,6 @@ class DeviceScanner(private val context: Context) {
     }
 
     private fun overlayCapablePackages(): List<String> = try {
-        @Suppress("DEPRECATION")
         packageManager.getInstalledApplications(0)
             .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
             .filter { canDrawOverlays(it.packageName, it.uid) }

@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 jobs:
   build:
@@ -50,6 +52,18 @@ jobs:
       - name: Unit tests (detection engines)
         working-directory: android
         run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Publish failure output as commit comment (debug aid)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: android
+        run: |
+          ./gradlew testDebugUnitTest --stacktrace > /tmp/ci-failure.txt 2>&1 || true
+          grep -E "^(e:|Caused by:|FAILURE|.*> Task.*FAILED|.*what went wrong)" -A 4 /tmp/ci-failure.txt | head -c 45000 > /tmp/ci-excerpt.txt || true
+          if [ ! -s /tmp/ci-excerpt.txt ]; then tail -c 45000 /tmp/ci-failure.txt > /tmp/ci-excerpt.txt; fi
+          BODY=$(printf 'Android CI failure excerpt:\n```\n%s\n```' "$(cat /tmp/ci-excerpt.txt)")
+          gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -f body="$BODY" || true
 
       - name: Lint (report only)
         working-directory: android
