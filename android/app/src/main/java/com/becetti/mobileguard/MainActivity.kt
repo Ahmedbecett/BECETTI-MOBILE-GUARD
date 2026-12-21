@@ -51,7 +51,10 @@ import com.becetti.mobileguard.ui.screens.BankingShieldScreen
 import com.becetti.mobileguard.ui.screens.DashboardScreen
 import com.becetti.mobileguard.ui.screens.DefenseCenterScreen
 import com.becetti.mobileguard.ui.screens.EmergencyScreen
+import com.becetti.mobileguard.ui.screens.EdahabiaScreen
 import com.becetti.mobileguard.ui.screens.NetworkProtectionScreen
+import com.becetti.mobileguard.ui.screens.QuickScanScreen
+import com.becetti.mobileguard.ui.screens.AssistantScreen
 import com.becetti.mobileguard.ui.screens.PermissionAuditorScreen
 import com.becetti.mobileguard.ui.screens.ReportsScreen
 import com.becetti.mobileguard.ui.screens.SettingsScreen
@@ -177,10 +180,18 @@ private fun MainScaffold(viewModel: GuardViewModel) {
             }
         }
     ) { padding ->
+        val bgBrush = Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.background,
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                MaterialTheme.colorScheme.background
+            )
+        )
+        Box(modifier = Modifier.fillMaxSize().background(bgBrush).padding(padding)) {
         NavHost(
             navController = navController,
             startDestination = "dashboard",
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.fillMaxSize()
         ) {
             composable("dashboard") {
                 DashboardScreen(strings, viewModel) { route -> navController.navigate(route) }
@@ -188,14 +199,16 @@ private fun MainScaffold(viewModel: GuardViewModel) {
             composable("banking") {
                 BankingShieldScreen(
                     strings,
+                    viewModel,
                     onAnalyzeMessage = { navController.navigate("analyze_sms") },
                     onAnalyzeUrl = { navController.navigate("analyze_url") },
-                    onEmergency = { navController.navigate("emergency") }
+                    onEmergency = { navController.navigate("emergency") },
+                    onEdahabia = { navController.navigate("edahabia") }
                 )
             }
-            composable("analyze") { AnalyzeScreen(strings, language, viewModel, initialTab = "sms") }
-            composable("analyze_sms") { AnalyzeScreen(strings, language, viewModel, initialTab = "sms") }
-            composable("analyze_url") { AnalyzeScreen(strings, language, viewModel, initialTab = "url") }
+            composable("analyze") { AnalyzeScreen(strings, language, viewModel, initialTab = "sms", onEmergency = { navController.navigate("emergency") }) }
+            composable("analyze_sms") { AnalyzeScreen(strings, language, viewModel, initialTab = "sms", onEmergency = { navController.navigate("emergency") }) }
+            composable("analyze_url") { AnalyzeScreen(strings, language, viewModel, initialTab = "url", onEmergency = { navController.navigate("emergency") }) }
             composable("scan") { AppScannerScreen(strings, language, viewModel) }
             composable("permissions") { PermissionAuditorScreen(strings, language, viewModel) }
             composable("defense") { DefenseCenterScreen(strings, language, viewModel) }
@@ -203,6 +216,23 @@ private fun MainScaffold(viewModel: GuardViewModel) {
             composable("reports") { ReportsScreen(strings, viewModel) }
             composable("network") { NetworkProtectionScreen(strings, viewModel) }
             composable("settings") { SettingsScreen(strings, viewModel) }
+            composable("quickscan") {
+                QuickScanScreen(
+                    strings, viewModel,
+                    onOpenDefense = { navController.navigate("defense") },
+                    onOpenScan = { navController.navigate("scan") }
+                )
+            }
+            composable("edahabia") {
+                EdahabiaScreen(
+                    strings, viewModel,
+                    onAnalyzeMessage = { navController.navigate("analyze_sms") },
+                    onAnalyzeUrl = { navController.navigate("analyze_url") },
+                    onEmergency = { navController.navigate("emergency") }
+                )
+            }
+            composable("assistant") { AssistantScreen(strings, viewModel) }
+        }
         }
     }
 }
