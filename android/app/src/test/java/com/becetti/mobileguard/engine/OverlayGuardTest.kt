@@ -1,5 +1,7 @@
 package com.becetti.mobileguard.engine
 
+import com.becetti.mobileguard.core.engine.AppRiskEngine
+import com.becetti.mobileguard.core.engine.OverlayGuard
 import com.becetti.mobileguard.core.model.RiskLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
