@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  */
 object ThreatIntelConfig {
     const val BASE_URL: String = "" // e.g. "https://api.becettiguard.dz/"
-    const val ENABLED: Boolean = BASE_URL.isNotBlank()
+    val ENABLED: Boolean = BASE_URL.isNotBlank()
 
     /**
      * Certificate pins ("sha256/<base64>") per feed host. Intentionally

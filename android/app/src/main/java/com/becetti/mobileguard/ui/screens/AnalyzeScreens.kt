@@ -96,8 +96,8 @@ private fun SmsAnalyzerPane(strings: UiStrings, language: UiLanguage, viewModel:
         }
     }
 
-    if (result != null) {
-        ResultCard(strings, language, result, onBlockDomains = { hosts ->
+    result?.let { snapshot ->
+        ResultCard(strings, language, snapshot, onBlockDomains = { hosts ->
             viewModel.blockDomainsLocally(hosts)
         })
     }
@@ -129,8 +129,8 @@ private fun UrlAnalyzerPane(strings: UiStrings, language: UiLanguage, viewModel:
         }
     }
 
-    if (result != null) {
-        ResultCard(strings, language, result, onBlockDomains = { hosts ->
+    result?.let { snapshot ->
+        ResultCard(strings, language, snapshot, onBlockDomains = { hosts ->
             viewModel.blockDomainsLocally(hosts)
         })
     }

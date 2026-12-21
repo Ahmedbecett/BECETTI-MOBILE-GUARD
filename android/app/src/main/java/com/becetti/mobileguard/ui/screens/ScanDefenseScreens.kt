@@ -159,21 +159,22 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
 
         GuardCard {
             SectionTitle(strings.postureTitle)
-            if (posture == null) {
+            val postureSnapshot = posture
+            if (postureSnapshot == null) {
                 Text("…", style = MaterialTheme.typography.bodyMedium)
             } else {
-                Text(if (posture.screenLockSet) strings.screenLockOn else strings.screenLockOff,
+                Text(if (postureSnapshot.screenLockSet) strings.screenLockOn else strings.screenLockOff,
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (posture.adbEnabled) strings.adbOn else strings.adbOff, style = MaterialTheme.typography.bodyMedium)
-                Text("${strings.accessibilityCount}: ${posture.accessibilityPackages.size}", style = MaterialTheme.typography.bodyMedium)
-                Text("${strings.deviceAdminCount}: ${posture.deviceAdminPackages.size}", style = MaterialTheme.typography.bodyMedium)
-                Text("${strings.notificationListenerCount}: ${posture.notificationListenerPackages.size}", style = MaterialTheme.typography.bodyMedium)
-                Text("${strings.overlayAppsMsg}: ${posture.overlayCapablePackages.size}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (postureSnapshot.adbEnabled) strings.adbOn else strings.adbOff, style = MaterialTheme.typography.bodyMedium)
+                Text("${strings.accessibilityCount}: ${postureSnapshot.accessibilityPackages.size}", style = MaterialTheme.typography.bodyMedium)
+                Text("${strings.deviceAdminCount}: ${postureSnapshot.deviceAdminPackages.size}", style = MaterialTheme.typography.bodyMedium)
+                Text("${strings.notificationListenerCount}: ${postureSnapshot.notificationListenerPackages.size}", style = MaterialTheme.typography.bodyMedium)
+                Text("${strings.overlayAppsMsg}: ${postureSnapshot.overlayCapablePackages.size}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (posture.possiblyRooted) strings.rootedSuspectedMsg else strings.rootedClearMsg,
+                    if (postureSnapshot.possiblyRooted) strings.rootedSuspectedMsg else strings.rootedClearMsg,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (posture.possiblyRooted) com.becetti.mobileguard.ui.components.riskColor(RiskLevel.HIGH)
+                    color = if (postureSnapshot.possiblyRooted) com.becetti.mobileguard.ui.components.riskColor(RiskLevel.HIGH)
                     else com.becetti.mobileguard.ui.components.riskColor(RiskLevel.SAFE)
                 )
             }

@@ -27,10 +27,14 @@ class DeviceScanner(private val context: Context) {
 
     /** Enabled accessibility services, grouped by package (actually enabled ones). */
     fun accessibilityEnabledPackages(): Set<String> =
-        parseEnabledComponents(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).map { it.first }.toSet()
+        parseEnabledComponents(
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        ).map { it.first }.toSet()
 
     fun notificationListenerPackages(): Set<String> =
-        parseEnabledComponents(Settings.Secure.ENABLED_NOTIFICATION_LISTENERS).map { it.first }.toSet()
+        parseEnabledComponents(
+            Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+        ).map { it.first }.toSet()
 
     fun deviceAdminPackages(): Set<String> {
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager

@@ -53,8 +53,9 @@ fun EmergencyScreen(strings: UiStrings, viewModel: GuardViewModel) {
             Text(strings.runAssessment)
         }
 
-        if (assessment != null) {
-            val (scopeText, steps) = when (assessment.scope) {
+        val currentAssessment = assessment
+        if (currentAssessment != null) {
+            val (scopeText, steps) = when (currentAssessment.scope) {
                 DefenseEngine.EmergencyScope.APPLICATION_LEVEL ->
                     strings.scopeApp to strings.appLevelSteps
                 DefenseEngine.EmergencyScope.ACCOUNT_COMPROMISE_RISK ->
@@ -67,8 +68,8 @@ fun EmergencyScreen(strings: UiStrings, viewModel: GuardViewModel) {
                 Spacer(Modifier.height(10.dp))
                 SectionTitle(strings.stepsTitle)
                 Text(steps, style = MaterialTheme.typography.bodyMedium)
-                if (assessment.scope == DefenseEngine.EmergencyScope.ACCOUNT_COMPROMISE_RISK ||
-                    assessment.scope == DefenseEngine.EmergencyScope.DEVICE_COMPROMISE_SUSPECTED
+                if (currentAssessment.scope == DefenseEngine.EmergencyScope.ACCOUNT_COMPROMISE_RISK ||
+                    currentAssessment.scope == DefenseEngine.EmergencyScope.DEVICE_COMPROMISE_SUSPECTED
                 ) {
                     Spacer(Modifier.height(10.dp))
                     SectionTitle(strings.bankingRecoveryTitle)
@@ -79,13 +80,13 @@ fun EmergencyScreen(strings: UiStrings, viewModel: GuardViewModel) {
                     onClick = {
                         val report = buildString {
                             appendLine("BECETTI MOBILE GUARD — Emergency incident report")
-                            appendLine("Scope: ${assessment.scope.name}")
+                            appendLine("Scope: ${currentAssessment.scope.name}")
                             appendLine("Timestamp: ${System.currentTimeMillis()}")
                             appendLine()
-                            assessment.reports.filter { it.level.ordinal >= 1 }.take(15).forEach { r ->
+                            currentAssessment.reports.filter { it.level.ordinal >= 1 }.take(15).forEach { r ->
                                 appendLine("- ${r.app.label} (${r.app.packageName}) score=${r.score} level=${r.level.name}")
                             }
-                            val posture = assessment.posture
+                            val posture = currentAssessment.posture
                             if (posture != null) {
                                 appendLine()
                                 appendLine("Screen lock set: ${posture.screenLockSet}, ADB enabled: ${posture.adbEnabled}")
