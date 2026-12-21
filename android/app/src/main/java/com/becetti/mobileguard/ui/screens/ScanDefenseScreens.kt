@@ -329,7 +329,6 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    @Suppress("UNUSED_EXPRESSION")
     val tick = resumeTick
     val liveEnabled = remember(tick, context) {
         runCatching {
@@ -345,8 +344,7 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
-        @Suppress("UNUSED_EXPRESSION")
-        resumeTick
+        // Result handled by the ON_RESUME refresh above.
     }
 
     Column(

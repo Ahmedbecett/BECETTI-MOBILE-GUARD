@@ -49,7 +49,15 @@ jobs:
 
       - name: Unit tests (detection engines)
         working-directory: android
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set +e
+          ./gradlew testDebugUnitTest --stacktrace > /tmp/gradle-test-out.txt 2>&1
+          CODE=$?
+          if [ $CODE -ne 0 ]; then
+            { echo "=== gradle exit $CODE ==="; grep -E "^e: |FAILED|error:" /tmp/gradle-test-out.txt | head -80; echo "=== tail ==="; tail -120 /tmp/gradle-test-out.txt; } > ci-failure-excerpt.txt
+          fi
+          cat /tmp/gradle-test-out.txt | tail -40
+          exit $CODE
 
       - name: Upload failure excerpt artifact
         if: failure()
