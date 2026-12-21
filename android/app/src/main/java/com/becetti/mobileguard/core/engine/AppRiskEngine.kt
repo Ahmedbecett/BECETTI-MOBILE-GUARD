@@ -106,6 +106,14 @@ object AppRiskEngine {
                 app.packageName
             )
         }
+        if (app.canDrawOverlays && !app.isSystemApp) {
+            // Overlay capability is the classic banking-trojan delivery:
+            // draw a fake login over the real BaridiMob window.
+            signals += Signal("app_draws_overlays", 12, app.packageName)
+            if (app.hasAccessibilityService) {
+                signals += Signal("app_overlay_accessibility_combo", 18, app.packageName)
+            }
+        }
 
         app.permissions.forEach { permission ->
             val weight = DANGEROUS[permission]

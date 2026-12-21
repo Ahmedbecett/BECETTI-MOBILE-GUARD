@@ -74,3 +74,17 @@ def test_sms_analysis_legitimate_warning_stays_low():
         json={"text": "BaridiMob: Ne partagez jamais votre code OTP. Algérie Poste ne vous le demandera jamais."},
     ).json()
     assert result["level"] in ("SAFE", "LOW")
+
+
+def test_security_headers_present():
+    response = client.get("/health")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+
+
+def test_report_rate_limit():
+    statuses = [
+        client.post("/v1/reports", json={"type": "url", "content_preview": "http://x.example/a"}).status_code
+        for _ in range(12)
+    ]
+    assert 429 in statuses

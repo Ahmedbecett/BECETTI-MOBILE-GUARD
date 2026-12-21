@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BECETTI MOBILE GUARD</string>
+    <string name="accessibility_service_name">BECETTI Overlay Guard</string>
+    <string name="accessibility_service_description">Alerts you if a flagged app is opened or if another app draws over the official BaridiMob banking app (overlay attack). Reads only app package names — never screen content, messages or keystrokes.</string>
+    <string name="guard_alert_channel_name">Attack alerts</string>
+    <string name="guard_alert_channel_desc">High-priority alerts when an overlay attack or flagged app is detected</string>
+    <string name="notif_overlay_title">⚠ Overlay attack detected</string>
+    <string name="notif_overlay_body">%1$s is drawing over your banking app. Do NOT enter any code or PIN. Close the banking app and open BECETTI Defense Center.</string>
+    <string name="notif_flagged_title">⚠ Flagged app opened</string>
+    <string name="notif_flagged_body">%1$s was flagged as dangerous by BECETTI. Review it in the Defense Center now.</string>
 </resources>
