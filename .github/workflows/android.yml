@@ -76,7 +76,7 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Build release APK (unsigned — Play signing happens at release time)
+      - name: Build release APK (signed with project keystore)
         working-directory: android
         run: ./gradlew assembleRelease --stacktrace
 
@@ -87,11 +87,11 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Upload release APK (unsigned)
+      - name: Upload release APK (signed)
         uses: actions/upload-artifact@v4
         with:
-          name: becetti-mobile-guard-release-unsigned-apk
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          name: becetti-mobile-guard-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: warn
 
       - name: Upload lint report

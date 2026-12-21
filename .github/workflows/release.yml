@@ -46,7 +46,7 @@ jobs:
 
       - name: Build APKs
         working-directory: android
-        run: ./gradlew assembleDebug assembleRelease --stacktrace
+        run: ./gradlew assembleRelease --stacktrace
 
       - name: Determine release tag
         id: tag
@@ -63,20 +63,21 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-             "dist/becetti-mobile-guard-${TAG}-debug.apk"
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk \
-             "dist/becetti-mobile-guard-${TAG}-release-unsigned.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "dist/becetti-mobile-guard-${TAG}.apk"
           NOTES="## BECETTI MOBILE GUARD ${TAG}
 
-          Built by GitHub Actions (unit tests + APK build verified in CI).
+### 📲 التثبيت (اقرأ هذا)
+حمّل ملف **becetti-mobile-guard-${TAG}.apk** الوحيد المرفق هنا وثبّته مباشرة — إنه موقّع بمفتاح المشروع الدائم ويعمل على Android 7.0 فأعلى.
+- إذا طلب الهاتف إذن التثبيت من المتصفح/الملفات: اسمح به مرة واحدة (إعدادات الأمان ← تثبيت من مصادر غير معروفة).
+- إذا ظهرت رسالة تعارض مع نسخة سابقة تجريبية: احذف النسخة القديمة أولاً ثم ثبّت هذه (مرة واحدة فقط — التحديثات القادمة ستثبت فوقها مباشرة).
+- إذا حذّرك Play Protect: اختر «مزيد من التفاصيل» ثم «تثبيت على أي حال».
 
-          - **becetti-mobile-guard-${TAG}-debug.apk** — installable test build (debug-signed). Install on any Android 8+ device to try every feature.
-          - **becetti-mobile-guard-${TAG}-release-unsigned.apk** — release build (R8 optimized), unsigned: production/Play distribution requires the developer's signing keystore.
+### English
+Download **becetti-mobile-guard-${TAG}.apk** (the only APK in this release) and install it directly. Signed with the project's stable signing key; requires Android 7.0+. If an older test build conflicts, uninstall it once — future updates install cleanly over this build.
 
-          Features: Banking Shield (BaridiMob/Edahabia anti-phishing), SMS/URL fraud analysis (Arabic/Darija/French/English, on-device), app & permission auditor, real-time overlay guard, Active Defense with verified remediation, Emergency mode. No banking credentials are ever collected.
+Built by GitHub Actions (unit tests + lint + signed release build verified in CI). Banking Shield (BaridiMob/Edahabia anti-phishing), SMS/URL fraud analysis (Arabic/Darija/French/English, on-device), app & permission auditor, real-time overlay guard, Active Defense, Emergency mode. No banking credentials are ever collected. Privacy policy: docs/privacy-policy.html"
 
-          Privacy policy: docs/privacy-policy.html in this repository."
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/*.apk --clobber
           else

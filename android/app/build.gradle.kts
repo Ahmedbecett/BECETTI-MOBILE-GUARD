@@ -5,20 +5,48 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// --- Signing (stable key so updates install cleanly over previous versions) ---
+// Priority: env vars (CI secrets) > android/keystore.properties > debug fallback.
+val keystoreProps = java.util.Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingValue(envName: String, propName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(propName)?.takeIf { it.isNotBlank() }
+
+val signStoreFile = signingValue("ANDROID_STORE_FILE", "storeFile")
+val signStorePassword = signingValue("ANDROID_STORE_PASSWORD", "storePassword")
+val signKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+val signKeyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
+val hasReleaseSigning = signStoreFile != null && signKeyAlias != null
+
 android {
     namespace = "com.becetti.mobileguard"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "com.becetti.mobileguard"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(signStoreFile!!)
+                storePassword = signStorePassword
+                keyAlias = signKeyAlias
+                keyPassword = signKeyPassword
+                storeType = "PKCS12"
+            }
         }
     }
 
@@ -30,9 +58,20 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Signed with the stable release key when configured (installable +
+            // updatable); otherwise falls back to the debug key for local dev.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             isMinifyEnabled = false
+            // CI debug builds use the same stable key so test installs update cleanly.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
