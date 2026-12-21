@@ -1,1 +1,90 @@
-# BECETTI-MOBILE-GUARD
+# 🛡️ BECETTI MOBILE GUARD
+
+**Detect • Prevent • Contain • Protect** — اكشف • امنع • احتوِ • احمِ
+
+منصة أمن سيبراني أندرويد متقدمة لحماية المستخدمين في الجزائر (قابلة للتوسع دولياً)
+من البرمجيات الخبيثة، التصيّد، احتيال SMS والاحتيال المالي — مع أولوية قصوى لحماية
+**بريدي موب (BaridiMob)** و**البطاقة الذهبية Edahabia** من التطبيقات المزيفة والرسائل الاحتيالية.
+
+> المبدأ الذهبي للمنتج: **لا ندّعي أبداً أن تهديداً تم تحييده ما لم يتم التحقق فعلياً من ذلك.**
+> ولا نطلب أبداً كلمة سر بنكية أو PIN أو CVV أو رمز OTP — أبداً.
+
+![BECETTI MOBILE GUARD icon](assets/branding/icon-source.png)
+
+## ما تم بناؤه فعلياً في هذا المستودع
+
+### 📱 تطبيق Android — `android/`
+Kotlin + Jetpack Compose + Room + WorkManager، معمارية نظيفة (core/data/ui)، دعم عربي RTL كامل + فرنسية/إنجليزية، ثيم داكن/فاتح مستوحى من الأيقونة.
+
+| الشاشة / الوحدة | الحالة |
+|---|---|
+| Splash + لوحة أمان Dashboard | ✅ |
+| **فحص الرسائل SMS** (عربي، دارجة جزائرية، Arabizi، فرنسية، إنجليزية) — محلي 100% | ✅ |
+| **فحص الروابط URL** (انتحال نطاقات بريد الجزائر، Typosquat، مختصرات، IP، Punycode…) | ✅ |
+| **BECETTI BANKING SHIELD** — حماية BaridiMob/Edahabia، نطاقات رسمية موثقة، تعليمات الاسترداد | ✅ |
+| فاحص التطبيقات + مدقق الأذونات (انتحال بنكي، Accessibility، Device Admin، مستمع الإشعارات، تركيبات التجسس) | ✅ |
+| مركز الدفاع النشط — إجراءات احتواء مدعومة رسمياً عبر إعدادات أندرويد + **تحقق بعد الإزالة** | ✅ |
+| وضع الطوارئ — تصنيف النطاق (تطبيق / حساب / جهاز) + خطوات استرداد + تقرير | ✅ |
+| تقارير الحوادث + الخصوصية (حذف كل البيانات المحلية) | ✅ |
+| حماية الشبكة | ⚠️ قائمة حظر محلية + فحص روابط دون اتصال؛ VPN/DNS نظامي مرحلة لاحقة (موثق بأمانة في التطبيق) |
+| الذكاء الاصطناعي | ⚠️ محرك قواعد حتمي الآن؛ طبقة ML خطة لاحقة تكمل القواعد ولا تستبدلها |
+
+**الخصوصية بالتصميم:** تحليل SMS يدوي (لصق/مشاركة) فقط — لا يُقرأ صندوق الرسائل سراً،
+كل المحركات تعمل على الجهاز دون اتصال، ومعاينات الحوادث تُقتطع وتُنزع منها الأرقام.
+
+### 🖥️ خادم Threat Intelligence — `backend/`
+FastAPI + PostgreSQL (أو SQLite محلياً) + لوحة إدارة:
+- `GET /v1/threat-intel` — الخلاصة التي يستهلكها التطبيق (**الموثقة فقط**)
+- `POST /v1/reports` — بلاغات المستخدمين تبقى **Pending** ولا تصبح مؤشرات إلا بعد تحقق إداري بشري
+- واجهة إدارة (`/admin`) بمفتاح API — إحصائيات، اعتماد/رفض البلاغات، إدارة النطاقات والحزم
+- `POST /v1/analyze/sms|url` — مرآة استشارية اختيارية (المحرك على الجهاز هو الأساسي)
+
+## البناء والتشغيل
+
+### Android (Android Studio)
+1. افتح مجلد `android/` في Android Studio (Hedgehog أو أحدث) — سيتولى مزامنة Gradle.
+   > ملاحظة: لا يحتوي المستودع على `gradle-wrapper.jar`؛ استخدم Terminal المدمج في Studio:
+   > `gradle wrapper --gradle-version 8.9` (أو ثبت Gradle 8.9 محلياً) ثم `./gradlew assembleDebug`.
+2. شغّل إما على جهاز حقيقي أو محاكي API 26+.
+3. لتشغيل اختبارات المحركات: `./gradlew testDebugUnitTest`
+
+> ⚠️ `QUERY_ALL_PACKAGES` مطلوب لفحص التطبيقات — يجب التصريح به في Play Console عند النشر
+> (راجع `docs/ARCHITECTURE.md`).
+
+### Backend
+```bash
+cd backend
+pip install -r requirements-dev.txt
+cp .env.example .env            # عدّل DATABASE_URL وADMIN_API_KEYS
+uvicorn app.main:app --reload --port 8000
+pytest                          # 7 اختبارات
+```
+Docker: `docker build -t becetti-guard-backend . && docker run -p 8000:8000 --env-file .env becetti-guard-backend`
+
+## الأيقونة
+الأيقونة الأصلية (`assets/branding/icon-source.png`، 1254×1254 من ملف المصمم في Drive)
+مُعالجة إلى أيقونات لانشر بكل الكثافات + Adaptive Icon. لإعادة التوليد:
+```bash
+pip install Pillow && python3 tools/generate_icons.py
+```
+
+## التحقق المنجز
+- ✅ محركات الكشف (SMS عربي/دارجة/فرنسي، URL، تطبيقات) **تُرجمت بكوتِلن حقيقي وشُغّلت**:
+  22 فحص سلوك — كلها ناجحة (احتيال BaridiMob الكلاسيكي = CRITICAL، رسالة بنكية شرعية
+  تقول "لا تشارك رمزك" = SAFE/LOW، التطبيق الرسمي = آمن، المقلّد = CRITICAL…).
+- ✅ اختبارات JUnit مرفقة في `android/app/src/test` (تُشغَّل عبر Gradle).
+- ✅ اختبارات خادم pytest: **7/7 ناجحة**.
+- ⚠️ بناء APK الكامل يحتاج Android SDK على جهاز المطور (البيئة السحابية هنا بلا وصول لخوادم Google/Maven).
+
+## خارطة الطريق
+1. التحقق من بصمة توقيع BaridiMob الرسمية وملء `OfficialRegistry` + اختبار على أجهزة حقيقية.
+2. ربط خلاصات خارجية مرخصة (Google Safe Browsing / URLhaus / PhishTank) كمهام خلفية في الخادم.
+3. طبقة ML للنصوص العربية/الدارجة (تكمل القواعد الحتمية).
+4. VPN/DNS محلي اختياري مع إفصاح شفاف وإعلان Play VPN.
+5. اختبارات توافق/بطارية/إيجابيات كاذبة موسعة، ثم إصدار Play.
+
+📐 التفاصيل المعمارية وقائمة امتثال Play: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+
+---
+**BECETTI MOBILE GUARD — Detect • Prevent • Contain • Protect**
+Developed by Ahmed Becetti 🇩🇿

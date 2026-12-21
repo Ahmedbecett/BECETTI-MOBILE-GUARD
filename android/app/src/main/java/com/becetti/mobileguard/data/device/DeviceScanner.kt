@@ -1,0 +1,147 @@
+package com.becetti.mobileguard.data.device
+
+import android.app.KeyguardManager
+import android.app.admin.DevicePolicyManager
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import com.becetti.mobileguard.core.model.InstalledAppData
+import java.security.MessageDigest
+
+/**
+ * Android-side data collection for the pure-Kotlin engines.
+ *
+ * Reads only what Android exposes to a normal app with the declared
+ * permissions (installed-packages visibility). It never requests SMS
+ * access, never inspects message content, and never touches banking apps'
+ * data.
+ */
+class DeviceScanner(private val context: Context) {
+
+    private val packageManager: PackageManager
+        get() = context.packageManager
+
+    /** Enabled accessibility services, grouped by package (actually enabled ones). */
+    fun accessibilityEnabledPackages(): Set<String> =
+        parseEnabledComponents(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).map { it.first }.toSet()
+
+    fun notificationListenerPackages(): Set<String> =
+        parseEnabledComponents(Settings.Secure.ENABLED_NOTIFICATION_LISTENERS).map { it.first }.toSet()
+
+    fun deviceAdminPackages(): Set<String> {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+            ?: return emptySet()
+        return try {
+            @Suppress("DEPRECATION")
+            dpm.getActiveAdmins()?.map { it.packageName }?.toSet() ?: emptySet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+    }
+
+    private fun parseEnabledComponents(setting: String?): List<Pair<String, String>> {
+        if (setting.isNullOrBlank()) return emptyList()
+        return setting.split(':').mapNotNull { flat ->
+            val separator = flat.indexOf('/')
+            if (separator <= 0) null else flat.substring(0, separator) to flat.substring(separator + 1)
+        }
+    }
+
+    /** Full installed-app inventory mapped to the engine's pure model. */
+    fun scanInstalledApps(): List<InstalledAppData> {
+        @Suppress("DEPRECATION")
+        val packages: List<PackageInfo> = packageManager.getInstalledPackages(
+            PackageManager.GET_PERMISSIONS or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+                }
+        )
+
+        val accessibilityPkgs = accessibilityEnabledPackages()
+        val notificationPkgs = notificationListenerPackages()
+        val adminPkgs = deviceAdminPackages()
+
+        return packages.mapNotNull { info ->
+            val appInfo: ApplicationInfo = info.applicationInfo ?: return@mapNotNull null
+            InstalledAppData(
+                packageName = info.packageName,
+                label = appInfo.loadLabel(packageManager).toString(),
+                permissions = info.requestedPermissions?.toSet() ?: emptySet(),
+                isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                installerPackage = installerPackage(info.packageName),
+                signingCertSha256 = signingCertSha256(info),
+                hasAccessibilityService = accessibilityPkgs.contains(info.packageName),
+                isDeviceAdmin = adminPkgs.contains(info.packageName),
+                isNotificationListener = notificationPkgs.contains(info.packageName),
+                targetSdk = appInfo.targetSdkVersion
+            )
+        }
+    }
+
+    private fun installerPackage(packageName: String): String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            packageManager.getInstallSourceInfo(packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getInstallerPackageName(packageName)
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun signingCertSha256(info: PackageInfo): String? {
+        val signatures = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION") info.signatures
+            }
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val first = signatures.firstOrNull() ?: return null
+        val digest = MessageDigest.getInstance("SHA-256").digest(first.toByteArray())
+        return digest.joinToString("") { "%02X".format(it) }
+    }
+
+    /** Lightweight device security posture for the dashboard/emergency flow. */
+    fun devicePosture(): DevicePosture {
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val adbEnabled = try {
+            Settings.Global.getInt(
+                context.contentResolver,
+                Settings.Global.ADB_ENABLED,
+                0
+            ) == 1
+        } catch (e: Exception) {
+            false
+        }
+        return DevicePosture(
+            screenLockSet = keyguard?.isDeviceSecure == true,
+            adbEnabled = adbEnabled,
+            accessibilityPackages = accessibilityEnabledPackages().toList(),
+            deviceAdminPackages = deviceAdminPackages().toList(),
+            notificationListenerPackages = notificationListenerPackages().toList()
+        )
+    }
+
+    fun isPackageInstalled(packageName: String): Boolean = try {
+        packageManager.getPackageInfo(packageName, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+}
+
+data class DevicePosture(
+    val screenLockSet: Boolean,
+    val adbEnabled: Boolean,
+    val accessibilityPackages: List<String>,
+    val deviceAdminPackages: List<String>,
+    val notificationListenerPackages: List<String>
+)
