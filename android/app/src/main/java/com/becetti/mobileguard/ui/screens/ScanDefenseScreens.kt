@@ -48,7 +48,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.becetti.mobileguard.core.model.RiskLevel
 import com.becetti.mobileguard.data.local.IncidentEntity
-import com.becetti.mobileguard.data.local.IncidentStatus
+import com.becetti.mobileguard.core.model.IncidentStatus
 import com.becetti.mobileguard.ui.GuardViewModel
 import com.becetti.mobileguard.ui.UiLanguage
 import com.becetti.mobileguard.ui.UiStrings
