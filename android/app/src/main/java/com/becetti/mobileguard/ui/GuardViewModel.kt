@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.becetti.mobileguard.core.engine.AppRiskEngine
+import com.becetti.mobileguard.core.engine.AssistantEngine
 import com.becetti.mobileguard.core.engine.DefenseEngine
 import com.becetti.mobileguard.core.model.AnalysisResult
 import com.becetti.mobileguard.core.model.IncidentStatus
@@ -16,12 +17,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class EmergencyAssessment(
     val scope: DefenseEngine.EmergencyScope,
     val reports: List<AppRiskEngine.Report>,
     val posture: DevicePosture?
+)
+
+/** One chat row. Assistant rows carry a [com.becetti.mobileguard.core.engine.AssistantEngine.Topic]
+ *  (localised by the UI) and optionally the real engine result. */
+data class AssistantMessage(
+    val fromUser: Boolean,
+    val text: String,
+    val topic: AssistantEngine.Topic? = null,
+    val result: AnalysisResult? = null
 )
 
 class GuardViewModel(
@@ -43,6 +54,12 @@ class GuardViewModel(
     val appReports = MutableStateFlow<List<AppRiskEngine.Report>>(emptyList())
     val isScanning = MutableStateFlow(false)
     val hasScanned = MutableStateFlow(false)
+    /** Real scan progress 0f..1f driven by the device scanner callbacks. */
+    val scanProgress = MutableStateFlow(0f)
+    private var scanJob: Job? = null
+
+    val assistantMessages = MutableStateFlow<List<AssistantMessage>>(emptyList())
+    val isAssistantThinking = MutableStateFlow(false)
 
     val posture = MutableStateFlow<DevicePosture?>(null)
     val emergency = MutableStateFlow<EmergencyAssessment?>(null)
@@ -84,12 +101,48 @@ class GuardViewModel(
     fun scanApps() {
         if (isScanning.value) return
         isScanning.value = true
-        viewModelScope.launch {
-            appReports.value = repository.scanApps()
+        scanProgress.value = 0f
+        scanJob = viewModelScope.launch {
+            appReports.value = repository.scanApps { done, total ->
+                scanProgress.value = if (total > 0) (done.toFloat() / total) * 0.75f else 0f
+            }
             hasScanned.value = true
-            isScanning.value = false
+            scanProgress.value = 0.85f
             posture.value = repository.posture()
+            scanProgress.value = 1f
+            isScanning.value = false
         }
+    }
+
+    fun cancelScan() {
+        scanJob?.cancel()
+        scanJob = null
+        isScanning.value = false
+        scanProgress.value = 0f
+    }
+
+    /** AI Security Assistant: routes through the real detection engines. */
+    fun askAssistant(raw: String) {
+        val text = raw.trim()
+        if (text.isBlank()) return
+        assistantMessages.value = assistantMessages.value + AssistantMessage(fromUser = true, text = text)
+        isAssistantThinking.value = true
+        viewModelScope.launch {
+            val answer = AssistantEngine.answer(text)
+            val result = when (answer.topic) {
+                AssistantEngine.Topic.MESSAGE_ANALYSIS -> repository.analyzeMessage(text)
+                AssistantEngine.Topic.URL_ANALYSIS ->
+                    answer.detectedUrl?.let { repository.analyzeUrl(it) } ?: answer.result
+                else -> answer.result
+            }
+            assistantMessages.value = assistantMessages.value +
+                AssistantMessage(fromUser = false, text = "", topic = answer.topic, result = result)
+            isAssistantThinking.value = false
+        }
+    }
+
+    fun clearAssistant() {
+        assistantMessages.value = emptyList()
     }
 
     fun runEmergencyAssessment() {

@@ -29,6 +29,7 @@ import com.becetti.mobileguard.core.engine.DefenseEngine
 import com.becetti.mobileguard.ui.GuardViewModel
 import com.becetti.mobileguard.ui.UiStrings
 import com.becetti.mobileguard.ui.components.GuardCard
+import com.becetti.mobileguard.ui.components.ShieldHeader
 import com.becetti.mobileguard.ui.components.GuardIntents
 import com.becetti.mobileguard.ui.components.SectionTitle
 import com.becetti.mobileguard.ui.theme.ThemeMode
@@ -43,6 +44,7 @@ fun EmergencyScreen(strings: UiStrings, viewModel: GuardViewModel) {
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        ShieldHeader(strings)
         Text(strings.emergencyTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
         Text(strings.emergencySubtitle, style = MaterialTheme.typography.bodyMedium)
         Button(
@@ -114,6 +116,7 @@ fun SettingsScreen(strings: UiStrings, viewModel: GuardViewModel) {
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        ShieldHeader(strings)
         Text(strings.settingsTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
 
         GuardCard {

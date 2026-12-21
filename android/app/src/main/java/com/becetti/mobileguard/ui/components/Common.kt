@@ -4,24 +4,45 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.becetti.mobileguard.R
 import com.becetti.mobileguard.core.model.AnalysisResult
 import com.becetti.mobileguard.core.model.RiskLevel
 import com.becetti.mobileguard.ui.UiLanguage
+import com.becetti.mobileguard.ui.UiStrings
 import com.becetti.mobileguard.ui.signalLabel
 
 fun riskColor(level: RiskLevel): Color = when (level) {
@@ -60,12 +81,43 @@ fun SectionTitle(text: String) {
     )
 }
 
+/** Brand header shown on every screen: official icon + wordmark + tagline. */
+@Composable
+fun ShieldHeader(strings: UiStrings) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.app_icon_source),
+            contentDescription = "BECETTI MOBILE GUARD",
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+        )
+        Column {
+            Text(
+                "BECETTI MOBILE GUARD",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                strings.tagline,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/** Rounded card with a glowing cyan outline (premium cybersecurity look). */
 @Composable
 fun GuardCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             content()
@@ -73,21 +125,133 @@ fun GuardCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     }
 }
 
+/** Pill CTA with horizontal gradient (blue primary / red danger / green success). */
+@Composable
+fun GuardGradientButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    colors: List<Color> = listOf(Color(0xFF0B6FE0), Color(0xFF19B8FF))
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(Brush.horizontalGradient(colors))
+            .clickable { onClick() }
+            .padding(vertical = 15.dp, horizontal = 18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
+
+enum class ShieldBadgeMode { CHECK, CROSS, BOLT }
+
+/**
+ * Glowing shield emblem drawn with Canvas (matches the reference artwork):
+ * neon outline, translucent fill, check / cross / lightning symbol.
+ */
+@Composable
+fun ShieldBadge(
+    modifier: Modifier = Modifier.size(140.dp),
+    mode: ShieldBadgeMode = ShieldBadgeMode.CHECK,
+    shieldColor: Color = Color(0xFF19B8FF),
+    symbolColor: Color = Color(0xFF35D435)
+) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 100f
+        val sy = size.height / 100f
+        val shield = Path().apply {
+            moveTo(50f, 4f)
+            cubicTo(61f, 11f, 77f, 18f, 92f, 20f)
+            lineTo(92f, 47f)
+            cubicTo(92f, 71f, 75f, 88f, 50f, 96f)
+            cubicTo(25f, 88f, 8f, 71f, 8f, 47f)
+            lineTo(8f, 20f)
+            cubicTo(23f, 18f, 39f, 11f, 50f, 4f)
+            close()
+        }
+        withTransform({ scale(sx, sy) }) {
+            drawPath(shield, color = shieldColor.copy(alpha = 0.16f), style = Fill)
+            drawPath(shield, color = shieldColor.copy(alpha = 0.30f), style = Stroke(width = 8f))
+            drawPath(shield, color = shieldColor, style = Stroke(width = 3.5f))
+            when (mode) {
+                ShieldBadgeMode.CHECK -> {
+                    val check = Path().apply {
+                        moveTo(33f, 52f)
+                        lineTo(45f, 65f)
+                        lineTo(68f, 37f)
+                    }
+                    drawPath(
+                        check, color = symbolColor,
+                        style = Stroke(width = 8f, cap = StrokeCap.Round)
+                    )
+                }
+                ShieldBadgeMode.CROSS -> {
+                    drawLine(symbolColor, Offset(36f, 36f), Offset(64f, 64f), strokeWidth = 9f, cap = StrokeCap.Round)
+                    drawLine(symbolColor, Offset(64f, 36f), Offset(36f, 64f), strokeWidth = 9f, cap = StrokeCap.Round)
+                }
+                ShieldBadgeMode.BOLT -> {
+                    val bolt = Path().apply {
+                        moveTo(55f, 20f)
+                        lineTo(33f, 55f)
+                        lineTo(47f, 55f)
+                        lineTo(41f, 80f)
+                        lineTo(68f, 43f)
+                        lineTo(53f, 43f)
+                        lineTo(63f, 20f)
+                        close()
+                    }
+                    drawPath(bolt, color = symbolColor, style = Fill)
+                }
+            }
+        }
+    }
+}
+
+/** Circular risk-score dial with the numeric score in the centre. */
 @Composable
 fun ScoreBar(score: Int, level: RiskLevel) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "$score / 100",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = riskColor(level)
-            )
-            RiskChip(level)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(132.dp)) {
+            Canvas(modifier = Modifier.size(132.dp)) {
+                drawArc(
+                    color = riskColor(level).copy(alpha = 0.22f),
+                    startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                    style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = riskColor(level),
+                    startAngle = -90f, sweepAngle = 360f * (score.coerceIn(0, 100) / 100f),
+                    useCenter = false,
+                    style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "$score",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = riskColor(level)
+                )
+                Text(
+                    text = "/ 100",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+        RiskChip(level)
         LinearProgressIndicator(
             progress = { score.coerceIn(0, 100) / 100f },
             color = riskColor(level),

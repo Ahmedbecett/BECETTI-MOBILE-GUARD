@@ -91,9 +91,9 @@ class GuardRepository(
         )
     }
 
-    suspend fun scanApps(): List<AppRiskEngine.Report> = withContext(ioDispatcher) {
+    suspend fun scanApps(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<AppRiskEngine.Report> = withContext(ioDispatcher) {
         val knownBad = database.threatIntelDao().observeVerifiedPackages().first().toSet()
-        val reports = scanner.scanInstalledApps()
+        val reports = scanner.scanInstalledApps(onProgress)
             .map { AppRiskEngine.analyze(it, knownBad) }
             .sortedByDescending { it.score }
 

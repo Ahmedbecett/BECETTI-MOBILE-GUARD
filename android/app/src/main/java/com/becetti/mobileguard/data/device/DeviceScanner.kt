@@ -55,8 +55,9 @@ class DeviceScanner(private val context: Context) {
         }
     }
 
-    /** Full installed-app inventory mapped to the engine's pure model. */
-    fun scanInstalledApps(): List<InstalledAppData> {
+    /** Full installed-app inventory mapped to the engine's pure model.
+     *  [onProgress] reports (done,total) after each app - real progress. */
+    fun scanInstalledApps(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<InstalledAppData> {
         @Suppress("DEPRECATION")
         val packages: List<PackageInfo> = packageManager.getInstalledPackages(
             PackageManager.GET_PERMISSIONS or
@@ -71,8 +72,10 @@ class DeviceScanner(private val context: Context) {
         val notificationPkgs = notificationListenerPackages()
         val adminPkgs = deviceAdminPackages()
 
-        return packages.mapNotNull { info ->
-            val appInfo: ApplicationInfo = info.applicationInfo ?: return@mapNotNull null
+        val results = mutableListOf<InstalledAppData>()
+        packages.forEachIndexed { index, info ->
+            onProgress(index + 1, packages.size)
+            val appInfo: ApplicationInfo = info.applicationInfo ?: return@forEachIndexed
             InstalledAppData(
                 packageName = info.packageName,
                 label = appInfo.loadLabel(packageManager).toString(),
@@ -85,8 +88,9 @@ class DeviceScanner(private val context: Context) {
                 isNotificationListener = notificationPkgs.contains(info.packageName),
                 targetSdk = appInfo.targetSdkVersion,
                 canDrawOverlays = canDrawOverlays(info.packageName, appInfo.uid)
-            )
+            )?.let { results.add(it) }
         }
+        return results
     }
 
     private fun installerPackage(packageName: String): String? = try {

@@ -1,9 +1,6 @@
 package com.becetti.mobileguard.ui.screens
 
-import androidx.compose.runtime.getValue
-
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,36 +9,54 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.becetti.mobileguard.R
 import com.becetti.mobileguard.core.engine.OfficialRegistry
 import com.becetti.mobileguard.core.model.RiskLevel
 import com.becetti.mobileguard.ui.GuardViewModel
 import com.becetti.mobileguard.ui.UiStrings
 import com.becetti.mobileguard.ui.components.GuardCard
+import com.becetti.mobileguard.ui.components.GuardGradientButton
 import com.becetti.mobileguard.ui.components.SectionTitle
+import com.becetti.mobileguard.ui.components.ShieldBadge
+import com.becetti.mobileguard.ui.components.ShieldBadgeMode
+import com.becetti.mobileguard.ui.components.ShieldHeader
 import com.becetti.mobileguard.ui.components.riskColor
+
+
+
 
 @Composable
 fun DashboardScreen(
@@ -52,11 +67,25 @@ fun DashboardScreen(
     val incidents by viewModel.incidents.collectAsStateWithLifecycle()
     val openCount = viewModel.openIncidentCount(incidents)
     val worst = viewModel.worstOpenLevel(incidents)
+    val protectionIndex = 100 - (incidents
+        .filter { it.status == "DETECTED" || it.status == "ACTION_GUIDED" }
+        .maxOfOrNull { it.score } ?: 0)
 
-    val (title, body, color) = when {
-        worst >= RiskLevel.HIGH -> Triple(strings.statusDangerTitle, strings.statusDangerBody, riskColor(RiskLevel.CRITICAL))
-        openCount > 0 -> Triple(strings.statusAttentionTitle, strings.statusAttentionBody, riskColor(RiskLevel.MEDIUM))
-        else -> Triple(strings.statusProtectedTitle, strings.statusProtectedBody, riskColor(RiskLevel.SAFE))
+    val danger = worst >= RiskLevel.HIGH
+    val heroTitle = when {
+        danger -> strings.statusDangerTitle
+        openCount > 0 -> strings.statusAttentionTitle
+        else -> strings.yourPhoneProtected
+    }
+    val heroBody = when {
+        danger -> strings.statusDangerBody
+        openCount > 0 -> strings.statusAttentionBody
+        else -> strings.noThreatsNow
+    }
+    val heroColor = when {
+        danger -> riskColor(RiskLevel.CRITICAL)
+        openCount > 0 -> riskColor(RiskLevel.MEDIUM)
+        else -> Color(0xFF35D435)
     }
 
     Column(
@@ -66,155 +95,320 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(
-                painter = painterResource(R.drawable.app_icon_source),
-                contentDescription = "BECETTI MOBILE GUARD",
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp))
-            )
-            Column {
-                Text(
-                    "BECETTI MOBILE GUARD",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(strings.tagline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(modifier = Modifier.weight(1f)) { ShieldHeader(strings) }
+            IconButton(onClick = { onNavigate("settings") }) {
+                Text("⚙️", fontSize = 22.sp)
             }
         }
 
-        val protectionIndex = 100 - (incidents
-            .filter { it.status == "DETECTED" || it.status == "ACTION_GUIDED" }
-            .maxOfOrNull { it.score } ?: 0)
+        // Hero: glowing shield + live status + protection index + quick scan CTA
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(
-                    Brush.horizontalGradient(
-                        listOf(color.copy(alpha = 0.85f), BecettiNavyLightForHero())
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surface,
+                            MaterialTheme.colorScheme.background
+                        )
                     )
                 )
-                .padding(20.dp)
+                .padding(22.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
-                    Spacer(Modifier.height(8.dp))
-                    Text(body, style = MaterialTheme.typography.bodyMedium, color = androidx.compose.ui.graphics.Color.White)
-                    Spacer(Modifier.height(12.dp))
-                    Text("${strings.openIncidents}: $openCount", fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyLarge)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { onNavigate("defense") }) { Text(strings.actDefenseCenter) }
-                }
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(108.dp)) {
-                    Canvas(modifier = Modifier.size(108.dp)) {
-                        drawArc(color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f), startAngle = 0f, sweepAngle = 360f, useCenter = false, style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
-                        drawArc(color = androidx.compose.ui.graphics.Color.White, startAngle = -90f, sweepAngle = 360f * (protectionIndex / 100f), useCenter = false, style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Canvas(modifier = Modifier.size(190.dp)) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(Color(0xFF19B8FF).copy(alpha = 0.35f), Color.Transparent)
+                            ),
+                            radius = size.minDimension / 2f
+                        )
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$protectionIndex", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
-                        Text(strings.protectionIndexLabel, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White)
-                    }
+                    ShieldBadge(
+                        modifier = Modifier.size(148.dp),
+                        mode = if (danger) ShieldBadgeMode.CROSS else ShieldBadgeMode.CHECK,
+                        shieldColor = if (danger) Color(0xFFE5484D) else Color(0xFF19B8FF),
+                        symbolColor = heroColor
+                    )
                 }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(28.dp).clip(CircleShape)
+                            .background(if (danger) Color(0xFFE5484D) else Color(0xFF35D435))
+                    ) {
+                        Text(if (danger) "!" else "✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text(
+                        heroTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = heroColor
+                    )
+                }
+                Text(
+                    heroBody,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+                Box(
+                    modifier = Modifier.clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 16.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        "${strings.protectionIndexLabel}: $protectionIndex/100",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    "${strings.openIncidents}: $openCount",
+                    fontWeight = FontWeight.Bold
+                )
+                GuardGradientButton(
+                    text = "🔍 ${strings.startQuickScan}",
+                    onClick = { onNavigate("quickscan") }
+                )
             }
         }
 
         SectionTitle(strings.quickActions)
 
-        val actions: List<Pair<String, String>> = listOf(
-            strings.actCheckMessage to "analyze_sms",
-            strings.actCheckUrl to "analyze_url",
-            strings.actBankingShield to "banking",
-            strings.actAppScan to "scan",
-            strings.actDefenseCenter to "defense",
-            strings.actEmergency to "emergency",
-            strings.actPermissions to "permissions",
-            strings.actNetwork to "network",
-            strings.actReports to "reports",
-            strings.actPrivacy to "settings"
+        val tiles: List<Triple<String, String, String>> = listOf(
+            Triple("⚡", strings.startQuickScan, "quickscan"),
+            Triple("💬", strings.actCheckMessage, "analyze_sms"),
+            Triple("🔗", strings.actCheckUrl, "analyze_url"),
+            Triple("📱", strings.actAppScan, "scan"),
+            Triple("🏦", strings.actBankingShield, "banking"),
+            Triple("💳", strings.edahabiaTitle, "edahabia"),
+            Triple("🔐", strings.actPermissions, "permissions"),
+            Triple("🛡️", strings.actDefenseCenter, "defense"),
+            Triple("🤖", strings.assistantTitle, "assistant"),
+            Triple("🚨", strings.actEmergency, "emergency"),
+            Triple("🌐", strings.actNetwork, "network"),
+            Triple("📄", strings.actReports, "reports"),
+            Triple("⚙️", strings.actPrivacy, "settings")
         )
-        actions.chunked(2).forEach { row ->
+        tiles.chunked(2).forEach { rowTiles ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                row.forEach { (label, route) ->
-                    OutlinedButton(
+                rowTiles.forEach { (emoji, label, route) ->
+                    Card(
                         onClick = { onNavigate(route) },
-                        modifier = Modifier.weight(1f).height(72.dp)
+                        modifier = Modifier.weight(1f).height(98.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                        ) {
+                            Text(emoji, fontSize = 27.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                if (rowTiles.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        Spacer(Modifier.height(24.dp))
+
+        // Footer feature strip (reference bottom band)
+        GuardCard {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf(
+                    "🛡️" to strings.footerPrevent,
+                    "🏦" to strings.footerBanking,
+                    "🤖" to strings.footerAi,
+                    "⚡" to strings.footerFast,
+                    "📱" to strings.footerAndroid
+                ).forEach { (emoji, label) ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f).padding(horizontal = 2.dp)
+                    ) {
+                        Text(emoji, fontSize = 21.sp)
+                        Text(label, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
     }
 }
+
+private val HomeLightBg = Color(0xFFF5F9FC)
+private val HomeNavyText = Color(0xFF0A2540)
+private val HomeGrayText = Color(0xFF5B7186)
 
 @Composable
 fun BankingShieldScreen(
     strings: UiStrings,
+    viewModel: GuardViewModel,
     onAnalyzeMessage: () -> Unit,
     onAnalyzeUrl: () -> Unit,
-    onEmergency: () -> Unit
+    onEmergency: () -> Unit,
+    onEdahabia: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(
-                painter = painterResource(R.drawable.app_icon_source),
-                contentDescription = null,
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
-            )
-            Column {
-                Text(strings.bankingTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                Text(strings.bankingSubtitle, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+    var showGuide by remember { mutableStateOf(false) }
+    val incidents by viewModel.incidents.collectAsStateWithLifecycle()
+    val bankingOpen = incidents.count {
+        it.category.contains("BANKING") && (it.status == "DETECTED" || it.status == "ACTION_GUIDED")
+    }
 
-        GuardCard {
+    Box(modifier = Modifier.fillMaxSize().background(HomeLightBg)) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Text(
-                strings.neverShareTitle,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = riskColor(RiskLevel.CRITICAL)
+                strings.bankingTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = HomeNavyText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(6.dp))
-            Text(strings.neverShareBody, style = MaterialTheme.typography.bodyMedium)
-        }
+            Text(
+                strings.bankingSubtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = HomeGrayText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        GuardCard {
-            SectionTitle(strings.officialChannelsTitle)
-            Text(strings.officialChannelsBody, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(10.dp))
-            Text("✓ ${OfficialRegistry.OFFICIAL_DOMAIN_SUFFIXES.joinToString(", ")}", fontWeight = FontWeight.Bold)
+            // Brand card (official channels)
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(66.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFFFD21F))
+                    ) {
+                        Text("بريد\nالجزائر", color = HomeNavyText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    }
+                    Spacer(Modifier.size(14.dp))
+                    Column {
+                        Text("بريدي موب", color = HomeNavyText, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+                        Text("BaridiMob", color = Color(0xFF0B6FE0), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+            Text(
+                strings.officialChannelsBody,
+                style = MaterialTheme.typography.bodyMedium,
+                color = HomeGrayText
+            )
+            Text(
+                "✓ ${OfficialRegistry.OFFICIAL_DOMAIN_SUFFIXES.joinToString(", ")}",
+                fontWeight = FontWeight.Bold, color = HomeNavyText
+            )
             OfficialRegistry.OFFICIAL_PACKAGES.forEach { (pkg, name) ->
-                Text("✓ $name — $pkg", style = MaterialTheme.typography.bodySmall)
+                Text("✓ $name — $pkg", style = MaterialTheme.typography.bodySmall, color = HomeGrayText)
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Algérie Poste — 1530 (official support) • baridimob.rec@poste.dz",
-                style = MaterialTheme.typography.bodySmall
+
+            // Safety status (reflects locally recorded banking incidents)
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(if (bankingOpen > 0) Color(0xFFFFF1E5) else Color(0xFFE7F8EC))
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShieldBadge(
+                        modifier = Modifier.size(46.dp),
+                        mode = if (bankingOpen > 0) ShieldBadgeMode.CROSS else ShieldBadgeMode.CHECK,
+                        shieldColor = if (bankingOpen > 0) Color(0xFFF76B15) else Color(0xFF2EBA5B),
+                        symbolColor = if (bankingOpen > 0) Color(0xFFF76B15) else Color(0xFF2EBA5B)
+                    )
+                    Column {
+                        Text(
+                            if (bankingOpen > 0) strings.statusDangerTitle else strings.bankingSafeTitle,
+                            fontWeight = FontWeight.ExtraBold, color = HomeNavyText,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            if (bankingOpen > 0) strings.statusDangerBody else strings.bankingSafeBody,
+                            color = HomeGrayText, style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+
+            // Real capabilities checklist
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(strings.actCheckUrl, strings.actAppScan, strings.defenseLiveTitle).forEach { label ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("✓", color = Color(0xFF2EBA5B), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                            Text(label, color = HomeNavyText, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+
+            GuardGradientButton(
+                text = strings.bankingGuideTitle,
+                onClick = { showGuide = !showGuide }
             )
-        }
+            if (showGuide) {
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(strings.emergencyCardTitle, fontWeight = FontWeight.ExtraBold, color = HomeNavyText, style = MaterialTheme.typography.titleMedium)
+                        Text(strings.emergencyCardBody, color = HomeGrayText, style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = onEmergency, modifier = Modifier.fillMaxWidth()) { Text(strings.actEmergency) }
+                    }
+                }
+            }
 
-        GuardCard {
-            Text(strings.emergencyCardTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(strings.emergencyCardBody, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = onEmergency, modifier = Modifier.fillMaxWidth()) { Text(strings.actEmergency) }
-        }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onAnalyzeMessage, modifier = Modifier.weight(1f)) { Text(strings.actCheckMessage) }
+                OutlinedButton(onClick = onAnalyzeUrl, modifier = Modifier.weight(1f)) { Text(strings.actCheckUrl) }
+            }
+            OutlinedButton(onClick = onEdahabia, modifier = Modifier.fillMaxWidth()) {
+                Text("💳 ${strings.edahabiaTitle}")
+            }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = onAnalyzeMessage, modifier = Modifier.weight(1f)) { Text(strings.actCheckMessage) }
-            Button(onClick = onAnalyzeUrl, modifier = Modifier.weight(1f)) { Text(strings.actCheckUrl) }
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFFFFF3C4)).padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(strings.neverShareTitle, color = Color(0xFF7A5B00), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                    Text(strings.neverShareBody, color = HomeNavyText, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
