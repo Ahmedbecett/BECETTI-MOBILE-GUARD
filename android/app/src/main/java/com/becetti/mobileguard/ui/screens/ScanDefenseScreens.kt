@@ -48,6 +48,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.becetti.mobileguard.core.model.RiskLevel
 import com.becetti.mobileguard.data.local.IncidentEntity
+import com.becetti.mobileguard.BuildConfig
 import com.becetti.mobileguard.core.model.IncidentStatus
 import com.becetti.mobileguard.ui.GuardViewModel
 import com.becetti.mobileguard.ui.UiLanguage
@@ -335,10 +336,10 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
             val enabled = Settings.Secure.getString(
                 context.contentResolver, "enabled_accessibility_services"
             ).orEmpty()
-            enabled.contains("com.becetti.mobileguard")
+            enabled.contains(BuildConfig.APPLICATION_ID)
         }.getOrDefault(false)
     }
-    val postureEnabled = posture?.accessibilityPackages?.contains("com.becetti.mobileguard") == true
+    val postureEnabled = posture?.accessibilityPackages?.contains(BuildConfig.APPLICATION_ID) == true
     val guardEnabled = liveEnabled || postureEnabled
 
     val notifLauncher = rememberLauncherForActivityResult(

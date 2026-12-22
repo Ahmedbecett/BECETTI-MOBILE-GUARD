@@ -12,6 +12,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.becetti.mobileguard.BuildConfig
 import com.becetti.mobileguard.MainActivity
 import com.becetti.mobileguard.R
 import com.becetti.mobileguard.core.engine.OfficialRegistry
@@ -150,7 +151,7 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        const val PACKAGE_NAME = "com.becetti.mobileguard"
+        val PACKAGE_NAME: String = BuildConfig.APPLICATION_ID
         const val PREFS_NAME = "becetti_guard_prefs"
         const val KEY_FLAGGED_PACKAGES = "flagged_packages"
         private const val THROTTLE_MS = 60_000L

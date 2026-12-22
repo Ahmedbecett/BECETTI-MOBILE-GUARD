@@ -28,7 +28,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.becetti.mobileguard"
+        applicationId = "com.becetti.guard"  // NEW identity: the old id is squatted by a differently-signed test build on the owner device; this id installs cleanly over anything
         minSdk = 21
         targetSdk = 35
         versionCode = 5  // monotonic: stays ahead of every prior build so same-signature installs update cleanly
@@ -88,6 +88,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
