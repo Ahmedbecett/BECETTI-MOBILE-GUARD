@@ -67,16 +67,16 @@ jobs:
              "dist/becetti-mobile-guard-${TAG}.apk"
           NOTES="## BECETTI MOBILE GUARD ${TAG}
 
-### 📲 التثبيت (اقرأ هذا)
-حمّل ملف **becetti-mobile-guard-${TAG}.apk** الوحيد المرفق هنا وثبّته مباشرة — إنه موقّع بمفتاح المشروع الدائم ويعمل على Android 7.0 فأعلى.
-- إذا طلب الهاتف إذن التثبيت من المتصفح/الملفات: اسمح به مرة واحدة (إعدادات الأمان ← تثبيت من مصادر غير معروفة).
-- إذا ظهرت رسالة تعارض مع نسخة سابقة تجريبية: احذف النسخة القديمة أولاً ثم ثبّت هذه (مرة واحدة فقط — التحديثات القادمة ستثبت فوقها مباشرة).
-- إذا حذّرك Play Protect: اختر «مزيد من التفاصيل» ثم «تثبيت على أي حال».
+          ### 📲 التثبيت (اقرأ هذا)
+          حمّل ملف **becetti-mobile-guard-${TAG}.apk** الوحيد المرفق هنا وثبّته مباشرة — إنه موقّع بمفتاح المشروع الدائم ويعمل على Android 7.0 فأعلى.
+          - إذا طلب الهاتف إذن التثبيت من المتصفح/الملفات: اسمح به مرة واحدة (إعدادات الأمان ← تثبيت من مصادر غير معروفة).
+          - إذا ظهرت رسالة تعارض مع نسخة سابقة تجريبية: احذف النسخة القديمة أولاً ثم ثبّت هذه (مرة واحدة فقط — التحديثات القادمة ستثبت فوقها مباشرة).
+          - إذا حذّرك Play Protect: اختر «مزيد من التفاصيل» ثم «تثبيت على أي حال».
 
-### English
-Download **becetti-mobile-guard-${TAG}.apk** (the only APK in this release) and install it directly. Signed with the project's stable signing key; requires Android 7.0+. If an older test build conflicts, uninstall it once — future updates install cleanly over this build.
+          ### English
+          Download **becetti-mobile-guard-${TAG}.apk** (the only APK in this release) and install it directly. Signed with the project's stable signing key; requires Android 7.0+. If an older test build conflicts, uninstall it once — future updates install cleanly over this build.
 
-Built by GitHub Actions (unit tests + lint + signed release build verified in CI). Banking Shield (BaridiMob/Edahabia anti-phishing), SMS/URL fraud analysis (Arabic/Darija/French/English, on-device), app & permission auditor, real-time overlay guard, Active Defense, Emergency mode. No banking credentials are ever collected. Privacy policy: docs/privacy-policy.html"
+          Built by GitHub Actions (unit tests + lint + signed release build verified in CI). Banking Shield (BaridiMob/Edahabia anti-phishing), SMS/URL fraud analysis (Arabic/Darija/French/English, on-device), app & permission auditor, real-time overlay guard, Active Defense, Emergency mode. No banking credentials are ever collected. Privacy policy: docs/privacy-policy.html"
 
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/*.apk --clobber
