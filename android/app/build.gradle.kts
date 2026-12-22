@@ -31,8 +31,8 @@ android {
         applicationId = "com.becetti.mobileguard"
         minSdk = 21
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5  // monotonic: stays ahead of every prior build so same-signature installs update cleanly
+        versionName = "1.0.0"  // single canonical release (no version churn)
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -48,6 +48,9 @@ android {
                 keyAlias = signKeyAlias
                 keyPassword = signKeyPassword
                 storeType = "PKCS12"
+                // v1+v2: Android 5.0-6.x verifies v1, Android 7+ prefers v2/v3.
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
