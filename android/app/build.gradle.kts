@@ -93,6 +93,11 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            // Legacy packaging: .so files are extracted at install time.
+            // Maximally compatible with very old Android installers (5.x/6.x).
+            useLegacyPackaging = true
+        }
     }
 }
 
