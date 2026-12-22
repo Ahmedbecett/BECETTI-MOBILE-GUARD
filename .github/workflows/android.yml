@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write  # TEMP debug excerpt (remove after diagnosis)
+  contents: read
 
 jobs:
   build:
@@ -58,17 +58,6 @@ jobs:
           fi
           cat /tmp/gradle-test-out.txt | tail -40
           exit $CODE
-
-      - name: Publish failure excerpt to ci-debug branch (TEMP debug aid)
-        if: failure()
-        run: |
-          cd android
-          git config user.email "ci@becetti.local"
-          git config user.name "CI excerpt"
-          git checkout -B ci-debug
-          git add ci-failure-excerpt.txt
-          git commit -m "CI failure excerpt (auto)" || true
-          git push -f origin ci-debug
 
       - name: Upload failure excerpt artifact
         if: failure()
