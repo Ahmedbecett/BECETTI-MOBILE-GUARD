@@ -11,7 +11,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: write  # TEMP: apk-facts publishing (diagnostics)
 
 jobs:
   release:
@@ -54,6 +54,17 @@ jobs:
           echo "Verifying: $APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^application-label:|^native-code:|^launchable-activity:"
+          {
+            echo "===== FULL BADGING ====="
+            "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK"
+            echo "===== APK SIGNER VERBOSE ====="
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+            echo "===== ZIP CONTENTS ====="
+            unzip -l "$APK"
+            echo "===== SHA256 ====="
+            sha256sum "$APK"
+          } > apk-facts.txt
+          wc -c apk-facts.txt
 
       - name: Determine release tag
         id: tag
@@ -91,3 +102,12 @@ jobs:
             gh release create "$TAG" dist/*.apk --title "BECETTI MOBILE GUARD $TAG" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
           echo "Release $TAG published"
+
+      - name: Publish APK facts to ci-debug branch (TEMP diagnostics)
+        run: |
+          git config user.email "ci@becetti.local"
+          git config user.name "CI diagnostics"
+          git checkout -B ci-debug
+          git add apk-facts.txt
+          git commit -m "APK facts dump (auto diagnostics)" || true
+          git push -f origin ci-debug
