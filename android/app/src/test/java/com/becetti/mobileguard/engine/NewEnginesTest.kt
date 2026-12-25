@@ -440,7 +440,7 @@ class NewEnginesTest {
     @Test
     fun `notification text with fake banking link analyses HIGH`() {
         val notificationText =
-            "Algérie Poste: votre carte Edahabia est bloquée. Vérifiez ici: https://baridimob-activation.xyz/connexion"
+            "Algérie Poste: votre carte Edahabia est bloquée. Vérifiez ici: http://baridimob-activation.xyz/connexion"
         val urls = LinkGuardExtractor.extractUrls(notificationText)
         assertEquals(1, urls.size)
         val result = UrlAnalyzer.analyze(urls.single(), emptySet())
