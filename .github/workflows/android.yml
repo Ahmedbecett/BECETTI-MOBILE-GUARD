@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # TEMP-DIAG: raised for ci-debug excerpt dump, revert after diagnosis
 
 jobs:
   build:
@@ -69,8 +69,6 @@ jobs:
 
       - name: TEMP dump excerpt to ci-debug branch
         if: failure()
-        permissions:
-          contents: write
         run: |
           git config user.email "ci@becetti.local"
           git config user.name "CI TEMP"
