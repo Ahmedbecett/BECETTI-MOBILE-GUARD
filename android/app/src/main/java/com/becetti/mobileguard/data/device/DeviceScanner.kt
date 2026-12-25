@@ -295,9 +295,9 @@ class DeviceScanner(private val context: Context) {
     }
 
     /**
-     * Most recent foreground package from UsageStats events, or null when
-     * Usage Access is not granted. Used by the Transaction Shield to know
-     * whether the official banking app is currently in front.
+     * Most recently used package from UsageStats (lastTimeUsed), or null
+     * when Usage Access is not granted. Used by the Transaction Shield to
+     * approximate whether the official banking app is currently in front.
      */
     fun foregroundPackageViaUsageStats(): String? {
         if (!usageAccessGranted()) return null
@@ -305,16 +305,12 @@ class DeviceScanner(private val context: Context) {
             ?: return null
         return try {
             val now = System.currentTimeMillis()
-            val events = usm.queryEvents(now - 10 * 60 * 1000L, now) ?: return null
-            val event = UsageStatsManager.UsageEvents.Event()
-            var lastForeground: String? = null
-            while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                if (event.eventType == UsageStatsManager.UsageEvents.Event.ACTIVITY_RESUMED) {
-                    lastForeground = event.packageName
-                }
-            }
-            lastForeground
+            val stats = usm.queryUsageStats(
+                UsageStatsManager.INTERVAL_BEST,
+                now - 10 * 60 * 1000L,
+                now
+            ) ?: return null
+            stats.maxByOrNull { it.lastTimeUsed }?.packageName
         } catch (e: Exception) {
             null
         }
