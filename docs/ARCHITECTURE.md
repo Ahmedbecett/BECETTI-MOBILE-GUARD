@@ -87,7 +87,7 @@ Risk bands: SAFE 0–19 · LOW 20–39 · MEDIUM 40–64 · HIGH 65–84 · CRIT
 | 6 Active Defense & containment | ✅ Guided, user-confirmed, verification-gated + real-time overlay guard (opt-in AccessibilityService, package-names only) |
 | 7 Backend threat intelligence + admin | ✅ FastAPI service + minimal admin UI implemented & tested. External feeds (Safe Browsing/URLhaus/PhishTank) are **integration tasks** (API keys + licence terms), not yet wired |
 | 8 AI security intelligence | ⚠️ Rule engine ships now; ML/NLP service is roadmap (must complement rules, per spec) |
-| 9 Network protection (VPN/DNS) | ⚠️ Honest placeholder screen + local blocklist + real-time overlay/accessibility guard. System-wide filtering needs a real forwarding implementation + Play VPN declaration — deliberately **not** faked |
+| 9 Network protection (VPN/DNS) | ✅ Real local VPN firewall shipped: TUN capture via `VpnService`, protected-socket TCP/UDP proxying, local NXDOMAIN answers for blocklisted DNS, RST/ICMP rejection, per-app UID blocking (`getConnectionOwnerUid`). Official Algérie Poste/BaridiMob domains are hard-exempt in `FirewallRules`. Link Guard (chat-app link scanning in the opt-in accessibility service, host-only logging), ARP-spoof inspector (`/proc/net/arp`), user-CA/MITM-tool detection. Play VPN declaration still required before Play publication |
 | 10 Security testing & optimisation | ✅ GitHub Actions: JUnit engine tests + Lint + Debug/Release APK builds green; backend pytest 9/9 + smoke test. Full device/battery/false-positive programmes remain |
 | 11 Play compliance & release | ⚠️ Checklist below; not submitted |
 
@@ -95,7 +95,8 @@ Risk bands: SAFE 0–19 · LOW 20–39 · MEDIUM 40–64 · HIGH 65–84 · CRIT
 
 - [ ] Declare `QUERY_ALL_PACKAGES` with prominent disclosure video in Play Console (explain banking-impersonation auditing).
 - [ ] Default SMS mode is manual — if automatic SMS is ever added, complete the SMS/Call-Log permission declaration (core-functionality justification) or use the default-SMS-handler route.
-- [ ] VPN declaration **only** when Phase 9 ships a real implementation.
+- [x] VPN declaration now required for Play: Phase 9 shipped a real local implementation (no remote server, traffic never leaves the device except as the user's own proxied flows). Complete the VPN declaration in Play Console before publication.
+- [ ] Accessibility-service declaration must disclose the added Link Guard duty (chat-app visible-link checking, host-only logging).
 - [ ] Privacy policy URL (state: no credentials collected, on-device analysis, optional intel feed, local data deletion in-app).
 - [ ] Data-safety section matching the manifest (INTERNET only for the verified feed; notifications permission).
 - [ ] Re-verify `OfficialRegistry` domains/packages + record the official BaridiMob signing fingerprint.
