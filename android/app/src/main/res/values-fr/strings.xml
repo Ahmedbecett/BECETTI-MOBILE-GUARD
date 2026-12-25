@@ -3,6 +3,10 @@
     <string name="app_name">BECETTI MOBILE GUARD</string>
     <string name="accessibility_service_name">Garde anti-superposition BECETTI</string>
     <string name="accessibility_service_description">Vous alerte si une application signalée est ouverte, si une autre application se superpose à BaridiMob officiel (attaque d\'injection), ou si un lien dangereux apparaît à l\'écran dans une messagerie (Link Guard). Lit les titres de fenêtres, les noms de packages et — uniquement dans les messageries déjà ouvertes — les liens visibles, vérifiés localement et jamais transmis. Ne lit jamais les SMS, mots de passe ni frappes.</string>
+    <string name="notification_guard_name">Garde notifications BECETTI</string>
+    <string name="notification_guard_description">Vérifie localement les liens dans les notifications (fausses alertes BaridiMob/Edahabia). Le texte des notifications n\'est jamais stocké ni transmis — seul le domaine du lien risqué est signalé.</string>
+    <string name="notif_notguard_title">⚠ Lien frauduleux dans une notification</string>
+    <string name="notif_notguard_body">Une notification contient un lien risqué (%1$s). Ne touchez PAS ce lien et n\'entrez aucune donnée bancaire. Ouvrez BECETTI pour vérifier.</string>
     <string name="notif_linkguard_title">⚠ Lien dangereux détecté à l\'écran</string>
     <string name="notif_linkguard_body">Un lien risqué (%1$s) est apparu dans une messagerie. Ne touchez PAS ce lien et n\'entrez aucune donnée bancaire. Ouvrez BECETTI pour vérifier.</string>
     <string name="guard_alert_channel_name">Alertes d\'attaque</string>

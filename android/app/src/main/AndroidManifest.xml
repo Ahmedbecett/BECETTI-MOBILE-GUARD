@@ -20,6 +20,11 @@
     <!-- Local VPN firewall foreground service (Android 14+ FGS type). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Transaction Shield: detect whether the official banking app is in
+         the foreground (Usage Access is a special-access grant the user
+         approves in system settings; never auto-granted). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -80,6 +85,22 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/guard_accessibility_service" />
+        </service>
+
+        <!--
+          Notification Guard (opt-in, OFF by default at OS level): scans
+          links inside notifications locally for banking scams. Notification
+          text is never stored/transmitted; only risky link hosts are
+          logged. Play Console: declare this core functionality.
+        -->
+        <service
+            android:name=".service.NotificationGuardService"
+            android:exported="true"
+            android:label="@string/notification_guard_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
     </application>
 

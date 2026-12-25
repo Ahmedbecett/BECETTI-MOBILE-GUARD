@@ -3,6 +3,10 @@
     <string name="app_name">BECETTI MOBILE GUARD</string>
     <string name="accessibility_service_name">درع BECETTI ضد الحقن</string>
     <string name="accessibility_service_description">ينبّهك إذا فُتح تطبيق مُبلَّغ عنه، أو إذا رسم تطبيق آخر فوق تطبيق بريدي موب الرسمي (هجوم الحقن)، أو إذا ظهر رابط خطير على الشاشة داخل تطبيق محادثة (حارس الروابط). يقرأ عناوين النوافذ وأسماء الحزم — وداخل تطبيقات المحادثة المفتوحة فقط نصوص الروابط الظاهرة، تُفحص محلياً ولا تُرسل لأي مكان. لا يقرأ محتوى الرسائل القصيرة أو كلمات المرور أو المفاتيح أبداً.</string>
+    <string name="notification_guard_name">حارس إشعارات BECETTI</string>
+    <string name="notification_guard_description">يفحص الروابط داخل الإشعارات محلياً بحثاً عن احتيال بنكي (تنبيهات بريدي موب/الذهبية المزيفة). نص الإشعارات لا يُحفظ ولا يُرسل لأي مكان — يُعلَّم نطاق الرابط الخطير فقط.</string>
+    <string name="notif_notguard_title">⚠ رابط احتيال داخل إشعار</string>
+    <string name="notif_notguard_body">احتوى إشعار على رابط خطير (%1$s). لا تنقر عليه ولا تُدخل أي بيانات بنكية. افتح BECETTI للمراجعة.</string>
     <string name="notif_linkguard_title">⚠ تم رصد رابط خطير على الشاشة</string>
     <string name="notif_linkguard_body">ظهر رابط خطير (%1$s) داخل تطبيق محادثة. لا تنقر عليه ولا تُدخل أي بيانات بنكية. افتح BECETTI للمراجعة.</string>
     <string name="guard_alert_channel_name">تنبيهات الهجوم</string>

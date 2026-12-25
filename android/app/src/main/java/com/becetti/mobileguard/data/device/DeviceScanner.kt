@@ -1,7 +1,9 @@
 package com.becetti.mobileguard.data.device
 
+import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.KeyguardManager
+import android.app.usage.UsageStatsManager
 import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
@@ -13,7 +15,10 @@ import android.net.VpnService
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import com.becetti.mobileguard.core.engine.IntegrityChecker
 import com.becetti.mobileguard.core.engine.NetworkInspector
+import com.becetti.mobileguard.core.engine.OfficialRegistry
+import com.becetti.mobileguard.core.engine.RemoteAccessDetector
 import com.becetti.mobileguard.core.model.InstalledAppData
 import java.io.File
 import java.security.MessageDigest
@@ -267,11 +272,107 @@ class DeviceScanner(private val context: Context) {
         }
     }
 
+    /** True when the user granted Usage Access (special app access). */
+    fun usageAccessGranted(): Boolean {
+        val ops = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+            ?: return false
+        val uid = android.os.Process.myUid()
+        val pkg = context.packageName
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ops.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS, uid, pkg
+                ) == AppOpsManager.MODE_ALLOWED
+            } else {
+                @Suppress("DEPRECATION")
+                ops.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS, uid, pkg
+                ) == AppOpsManager.MODE_ALLOWED
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Most recent foreground package from UsageStats events, or null when
+     * Usage Access is not granted. Used by the Transaction Shield to know
+     * whether the official banking app is currently in front.
+     */
+    fun foregroundPackageViaUsageStats(): String? {
+        if (!usageAccessGranted()) return null
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return null
+        return try {
+            val now = System.currentTimeMillis()
+            val events = usm.queryEvents(now - 10 * 60 * 1000L, now) ?: return null
+            val event = UsageStatsManager.UsageEvents.Event()
+            var lastForeground: String? = null
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if (event.eventType == UsageStatsManager.UsageEvents.Event.ACTIVITY_RESUMED) {
+                    lastForeground = event.packageName
+                }
+            }
+            lastForeground
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** SHA-256 (uppercase hex) of a package's signing certificate, if readable. */
+    fun certSha256ForPackage(packageName: String): String? {
+        val info = try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(
+                packageName,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    PackageManager.GET_SIGNATURES
+                }
+            )
+        } catch (e: Exception) {
+            return null
+        }
+        return signingCertSha256(info)
+    }
+
+    /** On-device facts for every official banking package (integrity check). */
+    fun officialAppsFacts(): List<IntegrityChecker.AppFacts> =
+        OfficialRegistry.OFFICIAL_PACKAGES.entries.map { (pkg, name) ->
+            val installed = isPackageInstalled(pkg)
+            IntegrityChecker.AppFacts(
+                packageName = pkg,
+                serviceName = name,
+                installed = installed,
+                certSha256 = if (installed) certSha256ForPackage(pkg) else null,
+                installerPackage = if (installed) installerPackage(pkg) else null
+            )
+        }
+
+    /** Known remote-access tools: installed? running right now? */
+    fun remoteAccessReport(): RemoteAccessDetector.Report {
+        val installedKnown = RemoteAccessDetector.KNOWN_REMOTE_ACCESS_PACKAGES.keys
+            .filter { isPackageInstalled(it) }
+            .toSet()
+        val running = try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            am?.getRunningAppProcesses()
+                ?.mapNotNull { it.processName }
+                ?.toSet() ?: emptySet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+        return RemoteAccessDetector.assess(installedKnown, running)
+    }
+
     /** Current Wi-Fi/network snapshot for the pure [NetworkInspector]. */
     fun networkSnapshot(): NetworkInspector.NetworkSnapshot {
         var gateway: String? = null
         var dnsServers: List<String> = emptyList()
         var ssid: String? = null
+        var wifiEncryption: String? = null
         try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             val network = cm?.activeNetwork
@@ -296,6 +397,23 @@ class DeviceScanner(private val context: Context) {
                 @Suppress("DEPRECATION")
                 val rawSsid = info.ssid?.trim('"')
                 if (!rawSsid.isNullOrEmpty() && rawSsid != "<unknown ssid>") ssid = rawSsid
+                // Encryption type needs scan results, which Android gates
+                // behind ACCESS_FINE_LOCATION. Best effort only.
+                try {
+                    val locationGranted = context.checkSelfPermission(
+                        android.Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (locationGranted && ssid != null) {
+                        @Suppress("DEPRECATION")
+                        val match = wm?.scanResults?.firstOrNull { it.SSID == ssid }
+                        val caps = match?.capabilities
+                        if (!caps.isNullOrEmpty()) {
+                            wifiEncryption = NetworkInspector.classifyEncryption(caps)
+                        }
+                    }
+                } catch (e: Exception) {
+                    // scan results unavailable: encryption stays unknown
+                }
             }
         } catch (e: Exception) {
             // SSID redaction without location permission is expected.
@@ -310,7 +428,8 @@ class DeviceScanner(private val context: Context) {
             arpEntries = arpEntries,
             dnsServers = dnsServers,
             ssid = ssid,
-            capturedAtMillis = System.currentTimeMillis()
+            capturedAtMillis = System.currentTimeMillis(),
+            wifiEncryption = wifiEncryption
         )
     }
 
