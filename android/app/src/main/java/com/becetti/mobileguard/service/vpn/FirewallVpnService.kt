@@ -407,7 +407,7 @@ class FirewallVpnService : VpnService() {
                     else -> {
                         // Future segment: park it (bounded) until the gap fills.
                         val gap = segSeq - conn.clientSeq
-                        if (payload.isNotEmpty() && gap in 1..262144) {
+                        if (payload.isNotEmpty() && gap in 1L..262144L) {
                             conn.pending[segSeq] = payload
                         }
                     }
@@ -692,7 +692,7 @@ class FirewallVpnService : VpnService() {
             sendPortUnreachable(ip.source, ip.destination, udp.sourcePort, udp.destinationPort)
             return null
         }
-        val uid = lookupUid(ip, udp.sourcePort, udp.destinationPort, PacketParser.IPPROTO_UDP, ip)
+        val uid = lookupUid(ip, udp.sourcePort, udp.destinationPort, PacketParser.IPPROTO_UDP)
         if (uid >= 0 && controller.isUidBlocked(uid)) {
             controller.onBlockEvent(
                 BlockEvent(
@@ -819,10 +819,30 @@ class FirewallVpnService : VpnService() {
         protocol: Int
     ): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return -1
+        // getConnectionOwnerUid (API 29+) is not reliably present in compile
+        // stubs across OEM SDKs, so resolve it reflectively (same approach
+        // mature open-source firewalls use). Cached after first lookup.
+        val method = ownerUidMethod ?: return -1
         return try {
-            getConnectionOwnerUid(protocol, ip.source, sourcePort, ip.destination, destinationPort)
+            method.invoke(this, protocol, ip.source, sourcePort, ip.destination, destinationPort) as? Int
+                ?: -1
         } catch (e: Exception) {
             -1
+        }
+    }
+
+    private val ownerUidMethod: java.lang.reflect.Method? by lazy {
+        try {
+            VpnService::class.java.getMethod(
+                "getConnectionOwnerUid",
+                java.lang.Integer.TYPE,
+                InetAddress::class.java,
+                java.lang.Integer.TYPE,
+                InetAddress::class.java,
+                java.lang.Integer.TYPE
+            )
+        } catch (e: Exception) {
+            null
         }
     }
 

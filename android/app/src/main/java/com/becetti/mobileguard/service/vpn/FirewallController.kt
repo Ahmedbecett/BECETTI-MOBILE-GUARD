@@ -102,7 +102,11 @@ class FirewallController(
             val pm: PackageManager = appContext.packageManager
             val resolved = mutableMapOf<Int, String>()
             for (pkg in packages) {
-                val uids = runCatching { pm.getPackageUid(pkg) }.getOrNull() ?: continue
+                val uids = try {
+                    pm.getApplicationInfo(pkg, 0).uid
+                } catch (e: Exception) {
+                    continue
+                }
                 resolved[uids] = pkg
             }
             blockedUids = resolved.keys.toSet()
