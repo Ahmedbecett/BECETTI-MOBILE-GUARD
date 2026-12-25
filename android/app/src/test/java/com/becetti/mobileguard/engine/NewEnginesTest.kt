@@ -149,6 +149,7 @@ class NewEnginesTest {
         }
         b(0)
         b(qtype shr 8); b(qtype)
+        b(0); b(1) // QCLASS = IN
         return out.toByteArray()
     }
 
