@@ -2,9 +2,12 @@ package com.becetti.mobileguard.engine
 
 import com.becetti.mobileguard.core.engine.DnsCodec
 import com.becetti.mobileguard.core.engine.FirewallRules
+import com.becetti.mobileguard.core.engine.IntegrityChecker
 import com.becetti.mobileguard.core.engine.LinkGuardExtractor
 import com.becetti.mobileguard.core.engine.NetworkInspector
 import com.becetti.mobileguard.core.engine.PacketParser
+import com.becetti.mobileguard.core.engine.RemoteAccessDetector
+import com.becetti.mobileguard.core.engine.UrlAnalyzer
 import com.becetti.mobileguard.core.model.RiskLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -317,6 +320,144 @@ class NewEnginesTest {
             listOf("a https://x.example.com/1", "b https://x.example.com/1 again")
         )
         assertEquals(1, urls.size)
+    }
+
+    // ------------------------------------------------------------------
+    // RemoteAccessDetector
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `no remote access tools is clean`() {
+        val report = RemoteAccessDetector.assess(
+            installedPackages = setOf("com.example.chat"),
+            runningPackages = setOf("com.example.chat")
+        )
+        assertFalse(report.hasAny)
+        assertEquals(0, report.score)
+        assertEquals(RiskLevel.SAFE, report.level)
+    }
+
+    @Test
+    fun `installed AnyDesk is flagged, running scores higher`() {
+        val installedOnly = RemoteAccessDetector.assess(
+            installedPackages = setOf("com.anydesk.anydeskandroid"),
+            runningPackages = emptySet()
+        )
+        assertTrue(installedOnly.hasAny)
+        assertFalse(installedOnly.hasRunning)
+        assertEquals(40, installedOnly.score)
+
+        val running = RemoteAccessDetector.assess(
+            installedPackages = setOf("com.anydesk.anydeskandroid"),
+            runningPackages = setOf("com.anydesk.anydeskandroid")
+        )
+        assertTrue(running.hasRunning)
+        assertEquals(70, running.score)
+        assertEquals(RiskLevel.HIGH, running.level)
+        assertEquals("AnyDesk", running.findings.single().displayName)
+    }
+
+    // ------------------------------------------------------------------
+    // IntegrityChecker
+    // ------------------------------------------------------------------
+
+    private fun facts(
+        installed: Boolean,
+        cert: String? = null,
+        installer: String? = "com.android.vending"
+    ) = IntegrityChecker.AppFacts(
+        packageName = "ru.bpc.mobilebank.bpc",
+        serviceName = "BaridiMob",
+        installed = installed,
+        certSha256 = cert,
+        installerPackage = installer
+    )
+
+    @Test
+    fun `not installed official app verdict`() {
+        val report = IntegrityChecker.assess(facts(installed = false, installer = null))
+        assertEquals(IntegrityChecker.Verdict.NOT_INSTALLED, report.verdict)
+        assertFalse(report.suspiciousInstaller)
+    }
+
+    @Test
+    fun `installed official app without recorded fingerprint is unverified, not accused`() {
+        // OFFICIAL_CERT_SHA256 is intentionally empty until recorded on a
+        // real device: the engine must not claim forgery from thin air.
+        val report = IntegrityChecker.assess(facts(installed = true, cert = "AB12"))
+        assertEquals(
+            IntegrityChecker.Verdict.OFFICIAL_UNVERIFIED_FINGERPRINT,
+            report.verdict
+        )
+        assertFalse(report.suspiciousInstaller)
+    }
+
+    @Test
+    fun `sideloaded official package id is a tampering signal`() {
+        val report = IntegrityChecker.assess(
+            facts(installed = true, cert = "AB12", installer = "org.telegram.messenger")
+        )
+        assertTrue(report.suspiciousInstaller)
+    }
+
+    // ------------------------------------------------------------------
+    // Wi-Fi encryption classification + scoring
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `encryption classification from scan capabilities`() {
+        assertEquals("OPEN", NetworkInspector.classifyEncryption("[ESS]"))
+        assertEquals("WEP", NetworkInspector.classifyEncryption("[WEP][ESS]"))
+        assertEquals("WPA", NetworkInspector.classifyEncryption("[WPA-PSK-TKIP][ESS]"))
+        assertEquals(
+            "WPA2",
+            NetworkInspector.classifyEncryption("[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]")
+        )
+        assertEquals("WPA3", NetworkInspector.classifyEncryption("[SAE-CCMP][RSN-PSK-CCMP]"))
+    }
+
+    @Test
+    fun `open Wi-Fi raises the network score`() {
+        val report = NetworkInspector.assess(
+            NetworkInspector.NetworkSnapshot(
+                gatewayIp = "192.168.1.1",
+                arpEntries = NetworkInspector.parseArpTable(arpText),
+                dnsServers = listOf("192.168.1.1"),
+                ssid = "CafeWiFi",
+                capturedAtMillis = 1L,
+                wifiEncryption = "OPEN"
+            )
+        )
+        assertEquals("OPEN", report.wifiEncryption)
+        assertEquals(35, report.score)
+        assertEquals(RiskLevel.LOW, report.level)
+    }
+
+    // ------------------------------------------------------------------
+    // Notification Guard pipeline (extractor + analyser, host-only logic)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `notification text with fake banking link analyses HIGH`() {
+        val notificationText =
+            "Algérie Poste: votre carte Edahabia est bloquée. Vérifiez ici: https://baridimob-activation.xyz/connexion"
+        val urls = LinkGuardExtractor.extractUrls(notificationText)
+        assertEquals(1, urls.size)
+        val result = UrlAnalyzer.analyze(urls.single(), emptySet())
+        assertTrue(
+            "expected HIGH+ but was ${result.level} (${result.score})",
+            result.level >= RiskLevel.HIGH
+        )
+    }
+
+    @Test
+    fun `notification with official link stays SAFE`() {
+        val urls = LinkGuardExtractor.extractUrls(
+            "Votre relevé est disponible sur https://baridiweb.poste.dz"
+        )
+        assertEquals(1, urls.size)
+        val result = UrlAnalyzer.analyze(urls.single(), emptySet())
+        assertEquals(RiskLevel.SAFE, result.level)
     }
 
     // ------------------------------------------------------------------

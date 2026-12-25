@@ -27,7 +27,9 @@ object NetworkInspector {
         val arpEntries: List<ArpEntry>,
         val dnsServers: List<String>,
         val ssid: String?,
-        val capturedAtMillis: Long
+        val capturedAtMillis: Long,
+        /** Coarse classification: OPEN / WEP / WPA / WPA2 / WPA3 / ENTERPRISE / UNKNOWN. */
+        val wifiEncryption: String? = null
     )
 
     data class NetworkReport(
@@ -36,10 +38,28 @@ object NetworkInspector {
         val arpSuspect: Boolean,
         val dnsServers: List<String>,
         val ssid: String?,
+        val wifiEncryption: String? = null,
         val score: Int,
         val level: RiskLevel,
         val capturedAtMillis: Long
     )
+
+    /**
+     * Classifies a Wi-Fi scan-result capabilities string such as
+     * "[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]". Pure and deterministic.
+     */
+    fun classifyEncryption(capabilities: String): String {
+        val caps = capabilities.uppercase()
+        return when {
+            caps.contains("SAE") -> "WPA3"
+            caps.contains("WPA2") || caps.contains("RSN") && caps.contains("PSK") -> "WPA2"
+            caps.contains("WPA") -> "WPA"
+            caps.contains("WEP") -> "WEP"
+            caps.contains("EAP") -> "ENTERPRISE"
+            caps.contains("PSK") -> "WPA"
+            else -> "OPEN"
+        }
+    }
 
     /** Well-known packet-capture / MITM proxy apps (presence is a risk signal, not proof of misuse). */
     val KNOWN_MITM_PACKAGES: Set<String> = setOf(
@@ -83,6 +103,13 @@ object NetworkInspector {
         var score = 0
         if (arpSuspect) score += 65
         if (snapshot.dnsServers.isEmpty()) score += 20
+        // Open (unencrypted) Wi-Fi: anyone on the network can observe or
+        // inject traffic — banking sessions must not run over it.
+        when (snapshot.wifiEncryption) {
+            "OPEN" -> score += 35
+            "WEP" -> score += 25
+            else -> Unit
+        }
         score = score.coerceIn(0, 100)
         return NetworkReport(
             gatewayIp = snapshot.gatewayIp,
@@ -90,6 +117,7 @@ object NetworkInspector {
             arpSuspect = arpSuspect,
             dnsServers = snapshot.dnsServers,
             ssid = snapshot.ssid,
+            wifiEncryption = snapshot.wifiEncryption,
             score = score,
             level = RiskLevel.forScore(score),
             capturedAtMillis = snapshot.capturedAtMillis

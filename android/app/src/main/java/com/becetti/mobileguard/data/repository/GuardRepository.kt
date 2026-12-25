@@ -193,6 +193,40 @@ class GuardRepository(
     /** Wi-Fi / gateway / DNS / ARP snapshot assessed by the pure engine. */
     suspend fun networkReport() = withContext(ioDispatcher) { scanner.assessNetwork() }
 
+    /** Official banking app(s) integrity verdicts (package + fingerprint + installer). */
+    suspend fun officialIntegrity() = withContext(ioDispatcher) {
+        com.becetti.mobileguard.core.engine.IntegrityChecker.assessAll(scanner.officialAppsFacts())
+    }
+
+    /** Known remote-access tools installed/running on the device. */
+    suspend fun remoteAccess() = withContext(ioDispatcher) { scanner.remoteAccessReport() }
+
+    suspend fun usageAccessGranted() = withContext(ioDispatcher) { scanner.usageAccessGranted() }
+
+    /** Foreground package via UsageStats (null when Usage Access is off). */
+    suspend fun foregroundViaUsageStats() =
+        withContext(ioDispatcher) { scanner.foregroundPackageViaUsageStats() }
+
+    /**
+     * Records one Notification Guard alert. Only the link HOST is stored —
+     * notification title/text are never persisted (they may contain OTPs).
+     */
+    suspend fun logNotificationAlert(host: String, score: Int, level: RiskLevel, sourcePackage: String?) =
+        withContext(ioDispatcher) {
+            database.incidentDao().insert(
+                IncidentEntity(
+                    timestampMillis = System.currentTimeMillis(),
+                    category = "PHISHING",
+                    title = "Notification Guard: risky link in notification",
+                    detail = host.take(160),
+                    score = score,
+                    level = level.name,
+                    source = "notification_guard",
+                    packageName = sourcePackage
+                )
+            )
+        }
+
     /**
      * Records one VPN-firewall block decision as a local incident.
      * Only the blocked host/IP and owning app are stored — never payloads.

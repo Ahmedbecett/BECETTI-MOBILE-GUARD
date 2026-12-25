@@ -36,6 +36,13 @@ what the app does and does not do. The same commitments are enforced in code
   **host name** is logged as an incident — message bodies are never
   stored, transmitted or logged. SMS content, passwords and keystrokes
   are never read. Disable it any time in system settings.
+- **Notification Guard (NotificationListenerService, OFF by default):**
+  only if you grant Notification Access in system settings. It checks
+  links inside notification title/text locally with the same offline
+  rules and alerts on HIGH/CRITICAL hosts. **Notification text itself is
+  never stored, logged or transmitted** (it can contain OTP codes) —
+  only the risky link's host name reaches the local incident store.
+  Revoke Notification Access any time in system settings.
 - **Local VPN Firewall (OFF by default, user-started):** when you start
   it, Android routes device traffic through an on-device tunnel
   (`VpnService`) so BECETTI can filter it locally: blocked domains are
@@ -61,6 +68,8 @@ what the app does and does not do. The same commitments are enforced in code
 | Accessibility service (optional) | Package-owner detection for overlay attacks + Link Guard link checking in chat apps (see above) |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the user-started local VPN firewall running with its persistent notification |
 | VPN service (`BIND_VPN_SERVICE`, user-started) | On-device traffic filtering only; no remote routing or logging (see above) |
+| Notification listener (optional) | Link checking inside notifications only; text never stored (see above) |
+| `PACKAGE_USAGE_STATS` (special access, user-granted) | Transaction Shield: know when the official banking app is in the foreground |
 
 No `READ_SMS`, no location, no contacts, no camera/microphone permission.
 
@@ -89,10 +98,10 @@ Official Algérie Poste support: **1530** · baridimob.rec@poste.dz
 التطبيق لا يطلب ولا يجمع ولا يخزّن أبداً كلمة سر البنك أو PIN البطاقة الذهبية
 أو CVV أو رموز OTP. تحليل الرسائل يدوي بلصق النص فقط ولا يُقرأ صندوق SMS.
 كل التحليلات تتم على جهازك دون اتصال. حارس الحقن اختياري ومتوقف افتراضياً
-ويقرأ أسماء حزم التطبيقات فقط. يمكنك حذف كل بياناتك المحلية في أي وقت من الإعدادات.
+ويقرأ أسماء حزم التطبيقات فقط. حارس الإشعارات وحارس الروابط اختياريان ولا يُحفظ نص رسائلك أو إشعاراتك أبداً — يُسجَّل اسم نطاق الرابط الخطير فقط. يمكنك حذف كل بياناتك المحلية في أي وقت من الإعدادات.
 
 ### Français (résumé)
 L'application ne demande, ne collecte et ne stocke jamais mot de passe
 bancaire, PIN, CVV ou codes OTP. L'analyse SMS est manuelle (texte collé),
 100 % locale. La garde anti-superposition est optionnelle et ne lit que les
-noms de packages. Suppression totale des données locales possible à tout moment.
+noms de packages. Les gardes liens/notifications sont optionnelles et le texte de vos messages/notifications n'est jamais stocké — seul le domaine du lien fautif est enregistré. Suppression totale des données locales possible à tout moment.

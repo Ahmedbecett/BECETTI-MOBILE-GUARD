@@ -8,7 +8,10 @@ import androidx.lifecycle.viewModelScope
 import com.becetti.mobileguard.core.engine.AppRiskEngine
 import com.becetti.mobileguard.core.engine.AssistantEngine
 import com.becetti.mobileguard.core.engine.DefenseEngine
+import com.becetti.mobileguard.core.engine.IntegrityChecker
 import com.becetti.mobileguard.core.engine.NetworkInspector
+import com.becetti.mobileguard.core.engine.OfficialRegistry
+import com.becetti.mobileguard.core.engine.RemoteAccessDetector
 import com.becetti.mobileguard.core.model.AnalysisResult
 import com.becetti.mobileguard.core.model.IncidentStatus
 import com.becetti.mobileguard.core.model.RiskLevel
@@ -90,6 +93,22 @@ class GuardViewModel(
     /** Packages the user chose to cut off from the internet (persisted). */
     val blockedAppPackages = MutableStateFlow<Set<String>>(emptySet())
 
+    // ---- OTP Guard / integrity / transaction shield state ----
+
+    /** Sideloaded apps holding SMS/accessibility/notification powers. */
+    val watchdogApps = MutableStateFlow<List<AppRiskEngine.Report>>(emptyList())
+
+    /** Official banking app integrity verdicts. */
+    val integrityReports = MutableStateFlow<List<IntegrityChecker.AppReport>>(emptyList())
+
+    /** Remote-control apps present on the device. */
+    val remoteReport = MutableStateFlow<RemoteAccessDetector.Report?>(null)
+
+    val usageAccessGranted = MutableStateFlow(false)
+
+    /** true/false when known via UsageStats; null = unknown (no access). */
+    val bankingForeground = MutableStateFlow<Boolean?>(null)
+
     val feedMessage = MutableStateFlow<String?>(null)
 
     init {
@@ -101,6 +120,24 @@ class GuardViewModel(
 
         viewModelScope.launch { posture.value = repository.posture() }
         refreshNetworkReport()
+        refreshDeviceGuard()
+    }
+
+    /** Refreshes integrity + remote-access + transaction-shield state. */
+    fun refreshDeviceGuard() {
+        viewModelScope.launch {
+            integrityReports.value = repository.officialIntegrity()
+            remoteReport.value = repository.remoteAccess()
+            val granted = repository.usageAccessGranted()
+            usageAccessGranted.value = granted
+            bankingForeground.value = if (granted) {
+                val fg = repository.foregroundViaUsageStats()
+                fg?.let { OfficialRegistry.OFFICIAL_PACKAGES.containsKey(it) }
+            } else {
+                null
+            }
+            posture.value = repository.posture()
+        }
     }
 
     /** Localised text for the firewall's persistent notification. */
@@ -173,8 +210,22 @@ class GuardViewModel(
         isScanning.value = true
         scanProgress.value = 0f
         scanJob = viewModelScope.launch {
-            appReports.value = repository.scanApps { done, total ->
+            val reports = repository.scanApps { done, total ->
                 scanProgress.value = if (total > 0) (done.toFloat() / total) * 0.75f else 0f
+            }
+            appReports.value = reports
+            // OTP Watchdog: sideloaded apps with OTP-stealing powers.
+            watchdogApps.value = reports.filter { report ->
+                val app = report.app
+                val sideloaded = !app.isSystemApp &&
+                    app.installerPackage != null &&
+                    app.installerPackage != "com.android.vending"
+                val sensitive = app.hasAccessibilityService ||
+                    app.isNotificationListener ||
+                    "android.permission.READ_SMS" in app.permissions ||
+                    "android.permission.RECEIVE_SMS" in app.permissions ||
+                    "android.permission.BIND_ACCESSIBILITY_SERVICE" in app.permissions
+                sideloaded && sensitive
             }
             hasScanned.value = true
             scanProgress.value = 0.85f

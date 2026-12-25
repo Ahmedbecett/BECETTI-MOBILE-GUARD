@@ -518,7 +518,13 @@ fun NetworkProtectionScreen(strings: UiStrings, viewModel: GuardViewModel) {
             if (report == null) {
                 Text("…", style = MaterialTheme.typography.bodyMedium)
             } else {
-                StatRow(strings.netSsid, report.ssid ?: "—")
+                StatRow(
+                    strings.netSsid,
+                    listOfNotNull(
+                        report.ssid,
+                        report.wifiEncryption?.let { "[$it]" }
+                    ).joinToString(" ").ifEmpty { "—" }
+                )
                 StatRow(strings.netGateway, report.gatewayIp ?: "—")
                 StatRow(
                     strings.netDns,

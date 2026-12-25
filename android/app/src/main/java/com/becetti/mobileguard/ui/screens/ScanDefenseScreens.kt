@@ -1,6 +1,7 @@
 package com.becetti.mobileguard.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -30,6 +31,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +48,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.becetti.mobileguard.core.engine.IntegrityChecker
 import com.becetti.mobileguard.core.model.RiskLevel
 import com.becetti.mobileguard.data.local.IncidentEntity
 import com.becetti.mobileguard.BuildConfig
@@ -231,6 +234,8 @@ fun PermissionAuditorScreen(strings: UiStrings, language: UiLanguage, viewModel:
     val reports by viewModel.appReports.collectAsStateWithLifecycle()
     val hasScanned by viewModel.hasScanned.collectAsStateWithLifecycle()
     val scanning by viewModel.isScanning.collectAsStateWithLifecycle()
+    val watchdog by viewModel.watchdogApps.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     data class PermRow(val emoji: String, val signalKey: String, val count: Int, val review: Boolean)
 
@@ -302,6 +307,45 @@ fun PermissionAuditorScreen(strings: UiStrings, language: UiLanguage, viewModel:
                         }
                     }
                 }
+
+                // OTP Watchdog: sideloaded apps holding SMS / accessibility /
+                // notification powers — the classic OTP-stealing setup.
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp)
+                ) {
+                    Text(strings.watchdogTitle, fontWeight = FontWeight.ExtraBold, color = PermNavy, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(strings.watchdogBody, style = MaterialTheme.typography.bodySmall, color = PermGray)
+                    Spacer(Modifier.height(8.dp))
+                    if (watchdog.isEmpty()) {
+                        Text(
+                            strings.watchdogEmpty,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF137333),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else {
+                        watchdog.forEach { report ->
+                            val app = report.app
+                            Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)) {
+                                Text(app.label, fontWeight = FontWeight.Bold, color = PermNavy, style = MaterialTheme.typography.bodyMedium)
+                                Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = PermGray)
+                                Text(app.installerPackage ?: "", style = MaterialTheme.typography.bodySmall, color = PermGray)
+                                Spacer(Modifier.height(4.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { GuardIntents.openAppDetails(context, app.packageName) },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(strings.openAppSettings) }
+                                    OutlinedButton(
+                                        onClick = { GuardIntents.openUninstall(context, app.packageName) },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(strings.uninstallApp) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -316,6 +360,10 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
     val context = LocalContext.current
     val incidents by viewModel.incidents.collectAsStateWithLifecycle()
     val posture by viewModel.posture.collectAsStateWithLifecycle()
+    val integrityReports by viewModel.integrityReports.collectAsStateWithLifecycle()
+    val remoteState by viewModel.remoteReport.collectAsStateWithLifecycle()
+    val usageGranted by viewModel.usageAccessGranted.collectAsStateWithLifecycle()
+    val bankingFg by viewModel.bankingForeground.collectAsStateWithLifecycle()
     val openIncidents = incidents.filter {
         it.status == IncidentStatus.DETECTED.name || it.status == IncidentStatus.ACTION_GUIDED.name
     }
@@ -331,12 +379,20 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val tick = resumeTick
+    LaunchedEffect(tick) { viewModel.refreshDeviceGuard() }
     val liveEnabled = remember(tick, context) {
         runCatching {
             val enabled = Settings.Secure.getString(
                 context.contentResolver, "enabled_accessibility_services"
             ).orEmpty()
             enabled.contains(BuildConfig.APPLICATION_ID)
+        }.getOrDefault(false)
+    }
+    val notifGuardEnabled = remember(tick, context) {
+        runCatching {
+            Settings.Secure.getString(
+                context.contentResolver, "enabled_notification_listeners"
+            ).orEmpty().contains("NotificationGuardService")
         }.getOrDefault(false)
     }
     val postureEnabled = posture?.accessibilityPackages?.contains(BuildConfig.APPLICATION_ID) == true
@@ -434,6 +490,126 @@ fun DefenseCenterScreen(strings: UiStrings, language: UiLanguage, viewModel: Gua
                     Text(strings.deviceAdminCount)
                 }
             }
+        }
+
+        // Transaction Shield (UsageStats foreground awareness)
+        GuardCard {
+            SectionTitle(strings.shieldTitle)
+            if (!usageGranted) {
+                Text(strings.shieldUsageNeeded, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(strings.shieldOpenUsageSettings) }
+            } else {
+                val active = bankingFg == true
+                Text(
+                    if (active) strings.shieldBankingActive else strings.shieldBankingIdle,
+                    color = if (active) riskColor(RiskLevel.HIGH) else riskColor(RiskLevel.SAFE),
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+
+        // Remote-access apps (AnyDesk/TeamViewer social-engineering channel)
+        GuardCard {
+            SectionTitle(strings.remoteTitle)
+            val remote = remoteState
+            if (remote == null) {
+                Text("…", style = MaterialTheme.typography.bodyMedium)
+            } else if (remote.findings.isEmpty()) {
+                Text(
+                    strings.remoteNone,
+                    color = riskColor(RiskLevel.SAFE),
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                remote.findings.forEach { finding ->
+                    Text(
+                        "⚠ ${finding.displayName} — " +
+                            if (finding.running) strings.remoteRunningLabel else strings.remoteInstalledLabel,
+                        color = riskColor(RiskLevel.HIGH),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+
+        // Official BaridiMob integrity (package + signature + installer)
+        GuardCard {
+            SectionTitle(strings.integrityOfficialTitle)
+            if (integrityReports.isEmpty()) {
+                Text("…", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                integrityReports.forEach { report ->
+                    val facts = report.facts
+                    Text(
+                        "${facts.serviceName} (${facts.packageName})",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    val (verdictText, verdictColor) = when (report.verdict) {
+                        IntegrityChecker.Verdict.OFFICIAL_VERIFIED ->
+                            strings.integrityVerified to riskColor(RiskLevel.SAFE)
+                        IntegrityChecker.Verdict.OFFICIAL_BAD_SIGNATURE ->
+                            strings.integrityBadSignature to riskColor(RiskLevel.CRITICAL)
+                        IntegrityChecker.Verdict.OFFICIAL_UNVERIFIED_FINGERPRINT ->
+                            strings.integrityUnverified to riskColor(RiskLevel.MEDIUM)
+                        IntegrityChecker.Verdict.NOT_INSTALLED ->
+                            strings.integrityNotInstalled to riskColor(RiskLevel.MEDIUM)
+                    }
+                    Text(
+                        verdictText,
+                        color = verdictColor,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (facts.installed) {
+                        Text(
+                            "${strings.integrityFingerprint}: ${facts.certSha256 ?: "—"}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (report.suspiciousInstaller) {
+                            Text(
+                                strings.integritySideloadedOfficial,
+                                color = riskColor(RiskLevel.CRITICAL),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Notification Guard (links inside notifications, opt-in)
+        GuardCard {
+            SectionTitle(strings.notifGuardTitle)
+            Text(strings.notifGuardBody, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (notifGuardEnabled) strings.notifGuardOn else strings.notifGuardOff,
+                color = if (notifGuardEnabled) riskColor(RiskLevel.SAFE) else riskColor(RiskLevel.MEDIUM),
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.notifGuardOpenSettings) }
         }
 
         GuardGradientButton(
