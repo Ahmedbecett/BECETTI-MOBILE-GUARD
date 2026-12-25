@@ -67,6 +67,19 @@ jobs:
           path: android/ci-failure-excerpt.txt
           if-no-files-found: ignore
 
+      - name: TEMP dump excerpt to ci-debug branch
+        if: failure()
+        permissions:
+          contents: write
+        run: |
+          git config user.email "ci@becetti.local"
+          git config user.name "CI TEMP"
+          git checkout -B ci-debug
+          cp android/ci-failure-excerpt.txt ci-excerpt.txt 2>/dev/null || echo "no excerpt file" > ci-excerpt.txt
+          git add ci-excerpt.txt
+          git commit -m "TEMP ci excerpt" --allow-empty
+          git push -f origin ci-debug
+
       - name: Lint (report only)
         working-directory: android
         continue-on-error: true
