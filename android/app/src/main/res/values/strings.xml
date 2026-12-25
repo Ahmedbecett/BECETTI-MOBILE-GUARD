@@ -4,7 +4,7 @@
     <string name="accessibility_service_name">BECETTI Overlay Guard</string>
     <string name="accessibility_service_description">Alerts you if a flagged app is opened, if another app draws over the official BaridiMob banking app (overlay attack), and if a dangerous-looking link appears on screen in a chat app (Link Guard). It reads window titles, app package names and — only inside chat apps you already opened — visible link text, which is checked locally and never sent anywhere. It never reads SMS content, passwords or keystrokes.</string>
     <string name="notification_guard_name">BECETTI Notification Guard</string>
-    <string name="notification_guard_description">Checks links inside notifications locally for banking scams (fake BaridiMob/Edahabia alerts). Notification text is never stored or sent anywhere — only a risky link's domain is flagged.</string>
+    <string name="notification_guard_description">Checks links inside notifications locally for banking scams (fake BaridiMob/Edahabia alerts). Notification text is never stored or sent anywhere — only the domain of a risky link is flagged.</string>
     <string name="notif_notguard_title">⚠ Scam link in a notification</string>
     <string name="notif_notguard_body">A notification contained a risky link (%1$s). Do NOT tap it or enter any banking details. Open BECETTI to review.</string>
     <string name="notif_linkguard_title">⚠ Dangerous link detected on screen</string>
