@@ -27,11 +27,23 @@ what the app does and does not do. The same commitments are enforced in code
 
 ## Optional features you control
 
-- **Overlay Guard (Accessibility service, OFF by default):** only if you
-  enable it in Android Accessibility settings. It reads **only app package
-  names** of the foreground/overlay windows to detect overlay attacks over
-  the official BaridiMob app. It never reads text or content, and you can
-  disable it at any time in system settings.
+- **Overlay Guard + Link Guard (Accessibility service, OFF by default):**
+  only if you enable it in Android Accessibility settings. For overlay
+  detection it reads **only app package names** of the foreground/overlay
+  windows. The Link Guard duty additionally reads **visible link text
+  inside whitelisted chat apps only** (WhatsApp, Telegram, Signal, …):
+  links are checked locally against offline rules; only the risky link's
+  **host name** is logged as an incident — message bodies are never
+  stored, transmitted or logged. SMS content, passwords and keystrokes
+  are never read. Disable it any time in system settings.
+- **Local VPN Firewall (OFF by default, user-started):** when you start
+  it, Android routes device traffic through an on-device tunnel
+  (`VpnService`) so BECETTI can filter it locally: blocked domains are
+  answered with NXDOMAIN and blocked flows are rejected. **There is no
+  remote server**: traffic is never sent to, routed by, or logged by any
+  third party — flows continue only to the destinations your own apps
+  chose. Only block *decisions* (domain/IP/app + timestamp) are stored
+  locally as incidents; packet contents are never stored.
 - **Threat-intelligence feed:** the app may download a list of *verified*
   malicious domains/packages over HTTPS from the BECETTI backend. The feed
   download does not upload your messages, apps or identifiers.
@@ -46,7 +58,9 @@ what the app does and does not do. The same commitments are enforced in code
 | `QUERY_ALL_PACKAGES` | Audit installed apps for banking impersonation and dangerous permission combinations |
 | `INTERNET` | Optional verified threat-intelligence feed (HTTPS only) |
 | `POST_NOTIFICATIONS` | Attack alerts from the optional overlay guard / defense actions |
-| Accessibility service (optional) | Package-owner detection for overlay attacks only (see above) |
+| Accessibility service (optional) | Package-owner detection for overlay attacks + Link Guard link checking in chat apps (see above) |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the user-started local VPN firewall running with its persistent notification |
+| VPN service (`BIND_VPN_SERVICE`, user-started) | On-device traffic filtering only; no remote routing or logging (see above) |
 
 No `READ_SMS`, no location, no contacts, no camera/microphone permission.
 
