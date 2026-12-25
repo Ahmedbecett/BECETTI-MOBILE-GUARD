@@ -9,36 +9,54 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.becetti.mobileguard.BecettiGuardApp
 import com.becetti.mobileguard.BuildConfig
 import com.becetti.mobileguard.MainActivity
 import com.becetti.mobileguard.R
+import com.becetti.mobileguard.core.engine.LinkGuardExtractor
 import com.becetti.mobileguard.core.engine.OfficialRegistry
 import com.becetti.mobileguard.core.engine.OverlayGuard
+import com.becetti.mobileguard.core.engine.UrlAnalyzer
+import com.becetti.mobileguard.core.model.RiskLevel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
- * Real-time, opt-in anti-hijack guard (user enables it in Android
- * Accessibility settings from the Defense Center; disabled by default).
+ * Real-time, opt-in guard (user enables it in Android Accessibility
+ * settings from the Defense Center; disabled by default). One service,
+ * three duties:
  *
- * What it does:
- *  - watches which app is in the foreground (window-state events),
- *  - if a flagged app (scanner HIGH/CRITICAL) is opened -> instant alert,
- *  - if ANY non-system overlay window floats over the official BaridiMob
- *    app -> instant high-priority alert (classic banking-trojan trick).
+ *  1. Flagged-app watch: a scanner-flagged app opened -> instant alert.
+ *  2. Overlay guard: any non-system overlay window floating over the
+ *     official BaridiMob app -> instant high-priority alert (classic
+ *     banking-trojan trick). Reads only window package names here.
+ *  3. Link Guard: inside whitelisted chat apps only, visible link text
+ *     is extracted and checked with the offline [UrlAnalyzer]; a
+ *     HIGH/CRITICAL link raises an alert and is logged by HOST only.
  *
  * Privacy hard rules:
- *  - it reads ONLY package names of windows (to identify overlays),
- *  - it never reads text, screen content, SMS, notifications or keystrokes,
+ *  - message bodies are never stored, transmitted or logged — only the
+ *    extracted link's host name reaches the incident store,
+ *  - SMS content, notifications, passwords and keystrokes are never read,
  *  - it never blocks, kills or modifies other apps - it alerts and the
  *    user decides.
  *
- * Decision logic lives in the pure [OverlayGuard] engine (unit-tested).
+ * Decision logic lives in the pure engines (unit-tested).
  */
 class GuardAccessibilityService : AccessibilityService() {
 
     private val lastAlertAt = mutableMapOf<String, Long>()
+    private val linkAlertAt = mutableMapOf<String, Long>()
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var lastLinkScanAt: Long = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -46,7 +64,14 @@ class GuardAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val type = event?.eventType ?: return
+        when (type) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> handleWindowState(event)
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> handleContentChanged(event)
+        }
+    }
+
+    private fun handleWindowState(event: AccessibilityEvent) {
         val foreground = event.packageName?.toString() ?: return
         if (foreground == PACKAGE_NAME) return
 
@@ -87,6 +112,92 @@ class GuardAccessibilityService : AccessibilityService() {
                 body = getString(R.string.notif_overlay_body, decision.detail)
             )
         }
+    }
+
+    /**
+     * Link Guard: in whitelisted chat apps, extract visible links and run
+     * the offline URL analyser. Content-changed events fire very often,
+     * so scans are globally throttled; per-host alerts are throttled
+     * separately. Only host names are ever logged.
+     */
+    private fun handleContentChanged(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg !in CHAT_PACKAGES) return
+        val now = System.currentTimeMillis()
+        if (now - lastLinkScanAt < LINK_SCAN_THROTTLE_MS) return
+        lastLinkScanAt = now
+
+        val root = try {
+            rootInActiveWindow
+        } catch (e: Exception) {
+            null
+        } ?: return
+        val texts = collectVisibleTexts(root)
+        if (texts.isEmpty()) return
+        val urls = LinkGuardExtractor.extractFromTexts(texts)
+        if (urls.isEmpty()) return
+
+        val knownDomains = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getStringSet(KEY_KNOWN_DOMAINS, emptySet())
+            .orEmpty()
+
+        for (url in urls) {
+            val parsed = UrlAnalyzer.parse(url) ?: continue
+            if (OfficialRegistry.isOfficialDomain(parsed.host)) continue
+            val result = UrlAnalyzer.analyze(url, knownDomains)
+            if (result.level < RiskLevel.HIGH) continue
+            val key = "link:${parsed.host}"
+            val shouldAlert = synchronized(linkAlertAt) {
+                val last = linkAlertAt[key] ?: 0L
+                if (now - last < LINK_ALERT_THROTTLE_MS) {
+                    false
+                } else {
+                    linkAlertAt[key] = now
+                    true
+                }
+            }
+            if (!shouldAlert) continue
+            GuardNotifications.show(
+                this,
+                getString(R.string.notif_linkguard_title),
+                getString(R.string.notif_linkguard_body, parsed.host)
+            )
+            val repository = (application as? BecettiGuardApp)?.repository
+            if (repository != null) {
+                serviceScope.launch {
+                    repository.logLinkAlert(parsed.host, result.score, result.level, pkg)
+                }
+            }
+        }
+    }
+
+    /**
+     * Bounded depth-first collection of visible text + content
+     * descriptions. Caps keep a pathological window tree from stalling
+     * the accessibility callback thread.
+     */
+    private fun collectVisibleTexts(root: AccessibilityNodeInfo): List<String> {
+        val out = mutableListOf<String>()
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(root)
+        var visited = 0
+        while (stack.isNotEmpty() && visited < MAX_NODES_SCANNED && out.size < MAX_TEXTS_SCANNED) {
+            val node = stack.removeLast()
+            visited++
+            val text = node.text?.toString()
+            if (!text.isNullOrBlank()) out += text
+            val desc = node.contentDescription?.toString()
+            if (!desc.isNullOrBlank()) out += desc
+            for (i in 0 until node.childCount) {
+                val child = try {
+                    node.getChild(i)
+                } catch (e: Exception) {
+                    null
+                }
+                if (child != null) stack.addLast(child)
+            }
+        }
+        return out
     }
 
     /**
@@ -154,7 +265,28 @@ class GuardAccessibilityService : AccessibilityService() {
         val PACKAGE_NAME: String = BuildConfig.APPLICATION_ID
         const val PREFS_NAME = "becetti_guard_prefs"
         const val KEY_FLAGGED_PACKAGES = "flagged_packages"
+        /** Verified blocklist mirrored here by the app for the Link Guard. */
+        const val KEY_KNOWN_DOMAINS = "link_guard_known_domains"
         private const val THROTTLE_MS = 60_000L
+        private const val LINK_SCAN_THROTTLE_MS = 900L
+        private const val LINK_ALERT_THROTTLE_MS = 5 * 60_000L
+        private const val MAX_NODES_SCANNED = 250
+        private const val MAX_TEXTS_SCANNED = 60
+
+        /** Chat/messaging apps whose visible links the Link Guard checks. */
+        val CHAT_PACKAGES: Set<String> = setOf(
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "org.telegram.messenger",
+            "org.telegram.messenger.web",
+            "com.viber.voip",
+            "org.thoughtcrime.securesms",
+            "com.facebook.orca",
+            "com.instagram.android",
+            "com.google.android.apps.messaging",
+            "com.android.messaging",
+            "com.samsung.android.messaging"
+        )
     }
 }
 

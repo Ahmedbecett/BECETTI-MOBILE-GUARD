@@ -13,6 +13,8 @@ import com.becetti.mobileguard.data.local.IncidentEntity
 import com.becetti.mobileguard.data.local.ThreatDomainEntity
 import com.becetti.mobileguard.data.local.ThreatPackageEntity
 import com.becetti.mobileguard.data.remote.ThreatIntelClient
+import com.becetti.mobileguard.service.vpn.BlockEvent
+import com.becetti.mobileguard.service.vpn.BlockKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -187,6 +189,58 @@ class GuardRepository(
     }
 
     suspend fun posture() = withContext(ioDispatcher) { scanner.devicePosture() }
+
+    /** Wi-Fi / gateway / DNS / ARP snapshot assessed by the pure engine. */
+    suspend fun networkReport() = withContext(ioDispatcher) { scanner.assessNetwork() }
+
+    /**
+     * Records one VPN-firewall block decision as a local incident.
+     * Only the blocked host/IP and owning app are stored — never payloads.
+     */
+    suspend fun logFirewallBlock(event: BlockEvent) = withContext(ioDispatcher) {
+        val (category, title, score) = when (event.kind) {
+            BlockKind.DNS_DOMAIN -> Triple("PHISHING", "Firewall blocked malicious domain", 85)
+            BlockKind.DESTINATION_IP -> Triple("NETWORK", "Firewall blocked destination IP", 70)
+            BlockKind.APP_BLOCKED -> Triple("NETWORK", "Firewall blocked app internet access", 50)
+        }
+        val detail = buildList {
+            event.host?.let { add(it) }
+            event.packageName?.let { add("app: $it") }
+            event.destinationPort?.let { add("port $it") }
+        }.joinToString(" · ")
+        database.incidentDao().insert(
+            IncidentEntity(
+                timestampMillis = event.atMillis,
+                category = category,
+                title = title,
+                detail = detail.take(160),
+                score = score,
+                level = RiskLevel.forScore(score).name,
+                source = "vpn_firewall",
+                packageName = event.packageName
+            )
+        )
+    }
+
+    /**
+     * Records one Link Guard alert (dangerous link seen on screen in a
+     * monitored chat app). The URL itself is never stored — only its host.
+     */
+    suspend fun logLinkAlert(host: String, score: Int, level: RiskLevel, contextPackage: String?) =
+        withContext(ioDispatcher) {
+            database.incidentDao().insert(
+                IncidentEntity(
+                    timestampMillis = System.currentTimeMillis(),
+                    category = "PHISHING",
+                    title = "Link Guard: risky link blocked on screen",
+                    detail = host.take(160),
+                    score = score,
+                    level = level.name,
+                    source = "link_guard",
+                    packageName = contextPackage
+                )
+            )
+        }
 
     private fun previewOf(text: String): String {
         // Redact long digit runs (card/phone-shaped) before local storage.
