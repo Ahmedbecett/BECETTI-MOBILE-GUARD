@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,13 @@ import com.becetti.mobileguard.ui.components.ShieldBadge
 import com.becetti.mobileguard.ui.components.ShieldBadgeMode
 import com.becetti.mobileguard.ui.components.ShieldHeader
 import com.becetti.mobileguard.ui.components.riskColor
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.becetti.mobileguard.service.vpn.BlockEvent
+import com.becetti.mobileguard.service.vpn.BlockKind
+import com.becetti.mobileguard.ui.components.GuardIntents
 
 
 
@@ -415,6 +423,25 @@ fun BankingShieldScreen(
 @Composable
 fun NetworkProtectionScreen(strings: UiStrings, viewModel: GuardViewModel) {
     val blocklist by viewModel.localBlocklist.collectAsStateWithLifecycle()
+    val stats by viewModel.firewallStats.collectAsStateWithLifecycle()
+    val recentBlocks by viewModel.recentBlocks.collectAsStateWithLifecycle()
+    val networkReport by viewModel.networkReport.collectAsStateWithLifecycle()
+    val isNetworkRefreshing by viewModel.isNetworkRefreshing.collectAsStateWithLifecycle()
+    val posture by viewModel.posture.collectAsStateWithLifecycle()
+    val appReports by viewModel.appReports.collectAsStateWithLifecycle()
+    val blockedApps by viewModel.blockedAppPackages.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // System VPN consent: prepare() returns an intent until the user has
+    // granted the (one-time) permission; only then do we start the service.
+    val vpnConsentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            viewModel.startFirewall()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -423,6 +450,187 @@ fun NetworkProtectionScreen(strings: UiStrings, viewModel: GuardViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(strings.networkTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+
+        // ---------- Local VPN firewall ----------
+        GuardCard {
+            SectionTitle(strings.firewallStatusTitle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (stats.running) strings.firewallOn else strings.firewallOff,
+                    color = if (stats.running) Color(0xFF1B8A3C) else Color(0xFFB3261E),
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "${strings.firewallActiveConns}: ${stats.activeConnections}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(strings.firewallExplain, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(12.dp))
+            if (stats.running) {
+                GuardGradientButton(
+                    text = strings.firewallStop,
+                    onClick = { viewModel.stopFirewall() },
+                    colors = listOf(Color(0xFFB3261E), Color(0xFFE05252))
+                )
+            } else {
+                GuardGradientButton(
+                    text = strings.firewallStart,
+                    onClick = {
+                        val consent = viewModel.firewallPrepareIntent()
+                        if (consent != null) {
+                            vpnConsentLauncher.launch(consent)
+                        } else {
+                            viewModel.startFirewall()
+                        }
+                    }
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            StatRow(strings.firewallDnsBlocked, stats.dnsQueriesBlocked.toString())
+            StatRow(strings.firewallIpBlocked, stats.ipBlocked.toString())
+            StatRow(strings.firewallAppBlocked, stats.appBlocked.toString())
+            StatRow(strings.firewallPackets, stats.packetsForwarded.toString())
+        }
+
+        // ---------- Recent blocks ----------
+        GuardCard {
+            SectionTitle(strings.firewallRecent)
+            if (recentBlocks.isEmpty()) {
+                Text(strings.firewallNoBlocks, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                recentBlocks.take(15).forEach { event ->
+                    Text(blockEventLine(strings, event), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        // ---------- Network & Wi-Fi inspector ----------
+        GuardCard {
+            SectionTitle(strings.netInspectorTitle)
+            val report = networkReport
+            if (report == null) {
+                Text("…", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                StatRow(strings.netSsid, report.ssid ?: "—")
+                StatRow(strings.netGateway, report.gatewayIp ?: "—")
+                StatRow(
+                    strings.netDns,
+                    if (report.dnsServers.isEmpty()) "—" else report.dnsServers.joinToString(", ")
+                )
+                Spacer(Modifier.height(6.dp))
+                if (report.arpSuspect) {
+                    Text(
+                        strings.netArpSuspect,
+                        color = Color(0xFFB3261E),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Text(
+                        strings.netArpOk,
+                        color = Color(0xFF1B8A3C),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { viewModel.refreshNetworkReport() },
+                enabled = !isNetworkRefreshing,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(strings.netRefresh)
+            }
+        }
+
+        // ---------- Device integrity ----------
+        GuardCard {
+            SectionTitle(strings.integrityTitle)
+            val p = posture
+            if (p == null) {
+                Text("…", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                IntegrityRow(strings.integrityRoot, p.possiblyRooted, strings)
+                IntegrityRow(strings.integrityAdb, p.adbEnabled, strings)
+                IntegrityRow(strings.integrityDevOptions, p.developerOptionsEnabled, strings)
+                Spacer(Modifier.height(6.dp))
+                when {
+                    p.untrustedUserCaCount > 0 -> Text(
+                        strings.netCaAlert,
+                        color = Color(0xFFB3261E),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    else -> Text(
+                        strings.netCaUnknown,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (p.mitmToolPackages.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "${strings.netMitmPresent} ${p.mitmToolPackages.joinToString(", ")}",
+                        color = Color(0xFFB3261E),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+
+        // ---------- Link Guard ----------
+        GuardCard {
+            SectionTitle(strings.linkGuardTitle)
+            Text(strings.linkGuardBody, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { GuardIntents.openAccessibilitySettings(context) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(strings.linkGuardOpenSettings)
+            }
+        }
+
+        // ---------- Per-app internet blocking ----------
+        GuardCard {
+            SectionTitle(strings.appBlockTitle)
+            Text(strings.appBlockBody, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(10.dp))
+            if (appReports.isEmpty()) {
+                Text(strings.appBlockNeedsScan, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                appReports.take(40).forEach { report ->
+                    val pkg = report.app.packageName
+                    val isBlocked = pkg in blockedApps
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(report.app.label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                            Text(pkg, style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { viewModel.setAppInternetBlocked(pkg, !isBlocked) }) {
+                            Text(
+                                if (isBlocked) strings.appUnblockAction else strings.appBlockAction,
+                                color = if (isBlocked) Color(0xFF1B8A3C) else Color(0xFFB3261E),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- Local verified blocklist ----------
         GuardCard {
             Text(strings.networkBody, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(10.dp))
@@ -435,11 +643,50 @@ fun NetworkProtectionScreen(strings: UiStrings, viewModel: GuardViewModel) {
             }
         }
         GuardCard {
-            SectionTitle("Phase 9 — Local VPN / DNS")
+            SectionTitle(strings.firewallStatusTitle)
             Text(strings.networkPhaseNote, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+@Composable
+private fun StatRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun IntegrityRow(label: String, detected: Boolean, strings: UiStrings) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            if (detected) strings.integrityDetected else strings.integrityClean,
+            color = if (detected) Color(0xFFB3261E) else Color(0xFF1B8A3C),
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+private fun blockEventLine(strings: UiStrings, event: BlockEvent): String {
+    val kindLabel = when (event.kind) {
+        BlockKind.DNS_DOMAIN -> "DNS"
+        BlockKind.DESTINATION_IP -> "IP"
+        BlockKind.APP_BLOCKED -> "APP"
+    }
+    val what = event.packageName ?: event.host ?: event.destinationIp ?: "—"
+    val port = event.destinationPort?.let { ":$it" } ?: ""
+    return "⛔ [$kindLabel] $what$port"
 }
 
 

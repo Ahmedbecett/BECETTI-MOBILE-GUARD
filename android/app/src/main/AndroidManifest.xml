@@ -17,6 +17,9 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Local VPN firewall foreground service (Android 14+ FGS type). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -41,9 +44,30 @@
         </activity>
 
         <!--
-          Real-time anti-hijack guard (opt-in, user-enabled, off by default).
-          Reads ONLY foreground/overlay package names. See service docs and
-          the privacy policy. Play Console: declare this core functionality.
+          Local VPN firewall (user-started only; no remote server).
+          All filtering happens on-device: DNS names are checked against
+          the local verified blocklist, blocked flows are rejected with
+          RST/ICMP. Play Console: complete the VPN declaration - traffic
+          is never routed to, or logged by, any third party.
+        -->
+        <service
+            android:name=".service.vpn.FirewallVpnService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On-device firewall: inspects this device's traffic locally to block phishing domains and cut off unwanted apps from the internet. Traffic is never sent to a remote server." />
+        </service>
+
+        <!--
+          Real-time anti-hijack + Link Guard (opt-in, user-enabled, off by default).
+          Reads foreground/overlay package names and, in whitelisted chat
+          apps only, visible link text (checked locally). See service docs
+          and the privacy policy. Play Console: declare this core functionality.
         -->
         <service
             android:name=".service.GuardAccessibilityService"

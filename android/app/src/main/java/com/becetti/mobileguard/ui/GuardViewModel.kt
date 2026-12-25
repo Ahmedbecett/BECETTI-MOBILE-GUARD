@@ -1,17 +1,23 @@
 package com.becetti.mobileguard.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.becetti.mobileguard.core.engine.AppRiskEngine
 import com.becetti.mobileguard.core.engine.AssistantEngine
 import com.becetti.mobileguard.core.engine.DefenseEngine
+import com.becetti.mobileguard.core.engine.NetworkInspector
 import com.becetti.mobileguard.core.model.AnalysisResult
 import com.becetti.mobileguard.core.model.IncidentStatus
 import com.becetti.mobileguard.core.model.RiskLevel
 import com.becetti.mobileguard.data.device.DevicePosture
 import com.becetti.mobileguard.data.local.IncidentEntity
 import com.becetti.mobileguard.data.repository.GuardRepository
+import com.becetti.mobileguard.service.vpn.BlockEvent
+import com.becetti.mobileguard.service.vpn.FirewallController
+import com.becetti.mobileguard.service.vpn.FirewallStats
 import com.becetti.mobileguard.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,8 +42,12 @@ data class AssistantMessage(
 )
 
 class GuardViewModel(
-    private val repository: GuardRepository
+    private val repository: GuardRepository,
+    private val firewall: FirewallController,
+    appContext: Context
 ) : ViewModel() {
+
+    private val appContext: Context = appContext.applicationContext
 
     val incidents: StateFlow<List<IncidentEntity>> = repository.incidents
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -68,10 +78,70 @@ class GuardViewModel(
     /** Per-incident verification feedback shown in the Defense Center. */
     val verificationFeedback = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
 
+    // ---- Local VPN firewall + network inspector state ----
+
+    val firewallStats: StateFlow<FirewallStats> = firewall.stats
+
+    val recentBlocks: StateFlow<List<BlockEvent>> = firewall.recentBlocks
+
+    val networkReport = MutableStateFlow<NetworkInspector.NetworkReport?>(null)
+    val isNetworkRefreshing = MutableStateFlow(false)
+
+    /** Packages the user chose to cut off from the internet (persisted). */
+    val blockedAppPackages = MutableStateFlow<Set<String>>(emptySet())
+
     val feedMessage = MutableStateFlow<String?>(null)
 
     init {
+        // Restore the persisted per-app internet blocklist into the firewall.
+        val saved = appContext.getSharedPreferences(FIREWALL_PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_BLOCKED_APPS, emptySet())?.toSet() ?: emptySet()
+        blockedAppPackages.value = saved
+        firewall.setBlockedPackages(saved)
+
         viewModelScope.launch { posture.value = repository.posture() }
+        refreshNetworkReport()
+    }
+
+    /** Localised text for the firewall's persistent notification. */
+    fun setFirewallNotificationStrings(title: String, text: String) {
+        firewall.notificationTitle = title
+        firewall.notificationText = text
+    }
+
+    /** Consent intent the UI must launch, or null when already granted. */
+    fun firewallPrepareIntent(): Intent? = firewall.prepareIntent()
+
+    fun hasFirewallPermission(): Boolean = firewall.hasPermission()
+
+    /** Start the firewall. The UI must have handled consent beforehand. */
+    fun startFirewall() {
+        firewall.start()
+    }
+
+    fun stopFirewall() {
+        firewall.stop()
+    }
+
+    fun refreshNetworkReport() {
+        if (isNetworkRefreshing.value) return
+        isNetworkRefreshing.value = true
+        viewModelScope.launch {
+            networkReport.value = repository.networkReport()
+            posture.value = repository.posture()
+            isNetworkRefreshing.value = false
+        }
+    }
+
+    fun setAppInternetBlocked(packageName: String, blocked: Boolean) {
+        val updated = blockedAppPackages.value.toMutableSet()
+        if (blocked) updated.add(packageName) else updated.remove(packageName)
+        blockedAppPackages.value = updated
+        appContext.getSharedPreferences(FIREWALL_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_BLOCKED_APPS, updated)
+            .apply()
+        firewall.setBlockedPackages(updated)
     }
 
     fun analyzeSms(text: String) {
@@ -208,11 +278,20 @@ class GuardViewModel(
             ?: RiskLevel.SAFE
     }
 
-    class Factory(private val repository: GuardRepository) : ViewModelProvider.Factory {
+    companion object {
+        private const val FIREWALL_PREFS = "firewall_prefs"
+        private const val KEY_BLOCKED_APPS = "blocked_app_packages"
+    }
+
+    class Factory(
+        private val repository: GuardRepository,
+        private val firewall: FirewallController,
+        private val appContext: Context
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(GuardViewModel::class.java))
-            return GuardViewModel(repository) as T
+            return GuardViewModel(repository, firewall, appContext) as T
         }
     }
 }

@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Real-time overlay guard configuration.
-  - typeWindowStateChanged only: we learn WHICH app is in front.
-  - canRetrieveWindowContent=true is required by Android to learn the
-    package name of overlay windows via AccessibilityWindowInfo.root.
-    Our code reads ONLY that package name - never text or content -
-    and this is disclosed in the in-app text and privacy policy.
+  Real-time guard configuration.
+  - typeWindowStateChanged: learns WHICH app is in front (overlay guard).
+  - typeWindowContentChanged: Link Guard re-scans visible text when a
+    chat app updates its window. Scanning is throttled in code and runs
+    ONLY for whitelisted chat packages; only link hosts are analysed
+    locally - message bodies are never stored or transmitted.
+  canRetrieveWindowContent=true is required by Android for both duties
+  and is disclosed in the service description + privacy policy.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:notificationTimeout="100"
     android:canRetrieveWindowContent="true"

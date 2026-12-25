@@ -7,9 +7,15 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.VpnService
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import com.becetti.mobileguard.core.engine.NetworkInspector
 import com.becetti.mobileguard.core.model.InstalledAppData
+import java.io.File
 import java.security.MessageDigest
 
 /**
@@ -198,9 +204,119 @@ class DeviceScanner(private val context: Context) {
             deviceAdminPackages = deviceAdminPackages().toList(),
             notificationListenerPackages = notificationListenerPackages().toList(),
             possiblyRooted = possiblyRooted(),
-            overlayCapablePackages = overlayCapablePackages()
+            overlayCapablePackages = overlayCapablePackages(),
+            untrustedUserCaCount = userCaStoreCount(),
+            mitmToolPackages = mitmToolPackagesInstalled(),
+            developerOptionsEnabled = developerOptionsEnabled(),
+            vpnActive = isVpnActive()
         )
     }
+
+    /**
+     * Number of user-installed CA certificates visible in the device's
+     * user CA store. On a stock non-rooted device this directory is not
+     * readable by apps, so -1 ("unknown") is the normal answer; a readable
+     * count > 0 means custom CAs exist and TLS interception is possible.
+     */
+    fun userCaStoreCount(): Int {
+        val userId = try {
+            android.os.UserHandle.myUserId()
+        } catch (e: Exception) {
+            0
+        }
+        val dir = File("/data/misc/user/$userId/cacerts-added")
+        val files = try {
+            dir.listFiles()
+        } catch (e: Exception) {
+            null
+        }
+        return files?.size ?: -1
+    }
+
+    /** Known packet-capture / TLS-interception tools present on the device. */
+    fun mitmToolPackagesInstalled(): List<String> =
+        NetworkInspector.KNOWN_MITM_PACKAGES.filter { isPackageInstalled(it) }
+
+    fun developerOptionsEnabled(): Boolean = try {
+        Settings.Global.getInt(
+            context.contentResolver,
+            Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
+            0
+        ) == 1
+    } catch (e: Exception) {
+        false
+    }
+
+    /** True when a VPN transport is currently the active network. */
+    fun isVpnActive(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return false
+                val network = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(network)
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            } else {
+                // Pre-M: consent having been granted is the best proxy.
+                VpnService.prepare(context) == null
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Current Wi-Fi/network snapshot for the pure [NetworkInspector]. */
+    fun networkSnapshot(): NetworkInspector.NetworkSnapshot {
+        var gateway: String? = null
+        var dnsServers: List<String> = emptyList()
+        var ssid: String? = null
+        try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val network = cm?.activeNetwork
+            val props = network?.let { cm.getLinkProperties(it) }
+            dnsServers = props?.dnsServers?.mapNotNull { it.hostAddress } ?: emptyList()
+            gateway = props?.routes?.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress
+        } catch (e: Exception) {
+            // snapshot fields simply stay unknown
+        }
+        try {
+            val wm = context.applicationContext
+                .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION")
+            val info = wm?.connectionInfo
+            if (info != null) {
+                if (gateway == null) {
+                    @Suppress("DEPRECATION")
+                    val gw = wm.dhcpInfo?.gateway ?: 0
+                    val dotted = intToIpLittleEndian(gw)
+                    if (dotted != "0.0.0.0") gateway = dotted
+                }
+                @Suppress("DEPRECATION")
+                val rawSsid = info.ssid?.trim('"')
+                if (!rawSsid.isNullOrEmpty() && rawSsid != "<unknown ssid>") ssid = rawSsid
+            }
+        } catch (e: Exception) {
+            // SSID redaction without location permission is expected.
+        }
+        val arpEntries = try {
+            NetworkInspector.parseArpTable(File("/proc/net/arp").readText())
+        } catch (e: Exception) {
+            emptyList()
+        }
+        return NetworkInspector.NetworkSnapshot(
+            gatewayIp = gateway,
+            arpEntries = arpEntries,
+            dnsServers = dnsServers,
+            ssid = ssid,
+            capturedAtMillis = System.currentTimeMillis()
+        )
+    }
+
+    fun assessNetwork(): NetworkInspector.NetworkReport =
+        NetworkInspector.assess(networkSnapshot())
+
+    private fun intToIpLittleEndian(value: Int): String =
+        "${value and 0xFF}.${(value shr 8) and 0xFF}.${(value shr 16) and 0xFF}.${(value shr 24) and 0xFF}"
 
     fun isPackageInstalled(packageName: String): Boolean = try {
         packageManager.getPackageInfo(packageName, 0)
@@ -219,5 +335,12 @@ data class DevicePosture(
     /** Heuristic only (su binaries / test-keys build). */
     val possiblyRooted: Boolean = false,
     /** Non-system apps currently holding draw-over-apps permission. */
-    val overlayCapablePackages: List<String> = emptyList()
+    val overlayCapablePackages: List<String> = emptyList(),
+    /** Visible user CA certs; -1 = store not readable (normal w/o root). */
+    val untrustedUserCaCount: Int = -1,
+    /** Installed packet-capture / MITM tools (HttpCanary, PCAPdroid...). */
+    val mitmToolPackages: List<String> = emptyList(),
+    val developerOptionsEnabled: Boolean = false,
+    /** A VPN transport is currently active (e.g. our firewall running). */
+    val vpnActive: Boolean = false
 )

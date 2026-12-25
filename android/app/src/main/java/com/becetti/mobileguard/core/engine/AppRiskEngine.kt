@@ -34,7 +34,22 @@ object AppRiskEngine {
         "android.permission.REQUEST_INSTALL_PACKAGES" to 18,
         "android.permission.BIND_DEVICE_ADMIN" to 10,
         "android.permission.RECEIVE_BOOT_COMPLETED" to 5,
-        "android.permission.INSTALL_PACKAGES" to 20
+        "android.permission.INSTALL_PACKAGES" to 20,
+        // Service-binding capabilities: an app declaring these can read
+        // screen content / notifications / autofill credentials. Declared
+        // here even though Android usually surfaces them via the enabled
+        // -services settings - some spyware requests them explicitly.
+        "android.permission.BIND_ACCESSIBILITY_SERVICE" to 20,
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" to 16,
+        "android.permission.BIND_AUTOFILL_SERVICE" to 12,
+        "android.permission.PACKAGE_USAGE_STATS" to 12,
+        "android.permission.ACCESS_BACKGROUND_LOCATION" to 12,
+        "android.permission.QUERY_ALL_PACKAGES" to 10,
+        "android.permission.CALL_PHONE" to 8,
+        "android.permission.READ_EXTERNAL_STORAGE" to 8,
+        "android.permission.READ_PHONE_STATE" to 6,
+        "android.permission.WRITE_EXTERNAL_STORAGE" to 6,
+        "android.permission.FOREGROUND_SERVICE" to 4
     )
 
     data class Report(
@@ -106,6 +121,10 @@ object AppRiskEngine {
                 app.packageName
             )
         }
+        if (app.hasAccessibilityService && app.isNotificationListener) {
+            // Both god-mode readers at once: uncommon outside spyware.
+            signals += Signal("app_accessibility_notification_combo", 15, app.packageName)
+        }
         if (app.canDrawOverlays && !app.isSystemApp) {
             // Overlay capability is the classic banking-trojan delivery:
             // draw a fake login over the real BaridiMob window.
@@ -166,6 +185,17 @@ object AppRiskEngine {
         "android.permission.REQUEST_INSTALL_PACKAGES" -> "Install other apps"
         "android.permission.RECEIVE_BOOT_COMPLETED" -> "Start at boot"
         "android.permission.INTERNET" -> "Network access"
+        "android.permission.BIND_ACCESSIBILITY_SERVICE" -> "Accessibility service binding (screen reading)"
+        "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" -> "Notification listener binding (reads notifications)"
+        "android.permission.BIND_AUTOFILL_SERVICE" -> "Autofill service binding (form credentials)"
+        "android.permission.PACKAGE_USAGE_STATS" -> "Usage statistics access"
+        "android.permission.ACCESS_BACKGROUND_LOCATION" -> "Background location"
+        "android.permission.QUERY_ALL_PACKAGES" -> "See all installed apps"
+        "android.permission.CALL_PHONE" -> "Place phone calls"
+        "android.permission.READ_EXTERNAL_STORAGE" -> "Read shared storage"
+        "android.permission.READ_PHONE_STATE" -> "Phone state / identifiers"
+        "android.permission.WRITE_EXTERNAL_STORAGE" -> "Write shared storage"
+        "android.permission.FOREGROUND_SERVICE" -> "Foreground service"
         else -> permission.substringAfterLast('.')
     }
 }

@@ -69,10 +69,11 @@ class MainActivity : ComponentActivity() {
         // Never allow screenshots / screen recording of the guard itself:
         // incident previews and flagged-app lists stay on this device.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        val repository = (application as BecettiGuardApp).repository
+        val app = application as BecettiGuardApp
+        val repository = app.repository
         setContent {
             val viewModel: GuardViewModel = viewModel(
-                factory = GuardViewModel.Factory(repository)
+                factory = GuardViewModel.Factory(repository, app.firewallController, app)
             )
             BecettiRoot(viewModel)
         }
@@ -82,6 +83,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BecettiRoot(viewModel: GuardViewModel) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    // Keep the firewall's persistent notification in the UI language.
+    val language = rememberUiLanguage()
+    LaunchedEffect(language) {
+        val s = stringsFor(language)
+        viewModel.setFirewallNotificationStrings(s.firewallNotifTitle, s.firewallNotifText)
+    }
     BecettiGuardTheme(mode = themeMode) {
         var showSplash by remember { mutableStateOf(true) }
         if (showSplash) {
