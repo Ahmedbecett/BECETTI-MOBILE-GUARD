@@ -219,8 +219,10 @@ class DeviceScanner(private val context: Context) {
      * count > 0 means custom CAs exist and TLS interception is possible.
      */
     fun userCaStoreCount(): Int {
+        // UserHandle.myUserId() is not public API; derive the user id
+        // from our uid instead (PER_USER_RANGE = 100000).
         val userId = try {
-            android.os.UserHandle.myUserId()
+            android.os.Process.myUid() / 100_000
         } catch (e: Exception) {
             0
         }
